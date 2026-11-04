@@ -9,7 +9,7 @@ interface Props {
   kind: Kind;
   initial?: Record<string, any>;
   onClose: () => void;
-  onSaved?: (saved: { id: string }) => void;
+  onSaved?: (saved: { id: string; campaignId?: string; adSetId?: string }) => void;
   presetObjective?: string;
 }
 
@@ -84,8 +84,8 @@ export default function EntityModal({ kind, initial, onClose, onSaved, presetObj
     setBusy(true);
     try {
       const saved = editing
-        ? await send<{ id: string }>('PATCH', `/api/${kind}/${initial!.id}`, f)
-        : await send<{ id: string }>('POST', `/api/${kind}`, f);
+        ? await send<{ id: string; campaignId?: string; adSetId?: string }>('PATCH', `/api/${kind}/${initial!.id}`, f)
+        : await send<{ id: string; campaignId?: string; adSetId?: string }>('POST', `/api/${kind}`, f);
       const changed = editing
         ? statFields.some(([k, , src]) => Number(st[k]) !== Number(initial![src] ?? 0))
         : nums.some((n) => n > 0);

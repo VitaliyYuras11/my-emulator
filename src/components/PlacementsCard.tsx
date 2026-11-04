@@ -58,10 +58,8 @@ interface Props {
 }
 
 export default function PlacementsCard({ g, gb, ss, value }: Props) {
-  const [notice, setNotice] = useState(true);
   const [rules, setRules] = useState(true);
   const [more, setMore] = useState(false);
-  const [controls, setControls] = useState(true);
   const [brand, setBrand] = useState(false);
   const [openG, setOpenG] = useState<Record<string, boolean>>({ 'Stories, Status, Reels': true });
 
@@ -74,120 +72,143 @@ export default function PlacementsCard({ g, gb, ss, value }: Props) {
   const toggle = (i: string) => ss('placements', value.includes(i) ? value.filter((x) => x !== i) : [...value, i]);
   const devices = g('devices', 'Mobile');
 
+  const platList = platforms.replace(' and ', ', ').split(', ').filter(Boolean);
+  const allPlats = ['Facebook', 'Instagram', 'Audience Network', 'WhatsApp', 'Threads'];
+  const togglePlat = (p: string) => {
+    const next = platList.includes(p) ? platList.filter((x) => x !== p) : [...platList, p];
+    ss('platforms', next.length > 1 ? next.slice(0, -1).join(', ') + ' and ' + next[next.length - 1] : next[0] || 'Facebook');
+  };
+  const [dev, setDev] = useState(false);
+  const [plat, setPlat] = useState(false);
+  const [pl, setPl] = useState(false);
+  const [open, setOpenCard] = useState(true);
+  const [devMenu, setDevMenu] = useState(false);
+  const devSet = devices === 'All devices' ? ['Mobile', 'Desktop'] : [devices];
+  const toggleDev = (d: string) => {
+    const next = devSet.includes(d) ? devSet.filter((x) => x !== d) : [...devSet, d];
+    ss('devices', next.length === 2 ? 'All devices' : next[0] || 'Mobile');
+  };
+  const devText = devices === 'Mobile' ? 'Only mobile devices and all operating systems' : devices === 'Desktop' ? 'Only desktop devices' : 'All devices and operating systems';
+  const lim = gb('limitedSpend', false);
+
   return (
-    <section className="ecard pc">
-      <div className="ecard-h">
-        <h3>Placements</h3>
-        <span className={'ebadge' + (!manual ? ' on' : '')}>{manual ? 'Advantage+ off' : 'Advantage+ on'}</span>
-      </div>
-      <p className="pc-t">We'll automatically show ads in the places where people are likely to respond. <a className="lnk">About placements</a></p>
-
-      {notice && (
-        <div className="pc-note">
-          <Icon name="info" size={18} />
-          <div><b>Value rule creation is changing</b><br />You can now add rules closer to where you select your ad set's placements.</div>
-          <button className="pc-x" aria-label="Close" onClick={() => setNotice(false)}>✕</button>
+    <>
+      <section className="ecard pc">
+        <div className="ecard-h cc-h" onClick={() => setOpenCard(!open)}>
+          <h3><span className="card-ok inline">✓</span> Placements</h3>
+          <span className="cc-x"><span className={'ebadge' + (!manual ? ' on' : '')}>✦ {manual ? 'Advantage+ off' : 'Advantage+ on'}</span><span className={'cc-caret' + (open ? ' up' : '')}><Icon name="caret" size={14} /></span></span>
         </div>
-      )}
+        <p className="pc-t">We'll automatically show ads in the places where people are likely to respond. <a className="lnk">About placements</a></p>
 
-      <div className="pc-blue">
-        <button className="pc-bh" onClick={() => setRules(!rules)}>Placement value rules <Info /><span className={'pc-ch' + (rules ? ' up' : '')}><Icon name="caret" size={14} /></span></button>
-        {rules && (
-          <div className="pc-bb">
-            <p>Prioritize the placements that matter most to your business by adjusting bids for them. <a className="lnk">About value rules</a></p>
-            <button className="ghost">⊕ Create a rule set</button>
+        {!open && (
+          <div className="pc-sum">
+            <div><b>Placement value rules <Info /></b><span>None set</span></div>
+            <div><b>Account controls <Info /></b><span>None set</span></div>
+            <div><b>Platforms</b><span>{platforms.replace(' and ', ', ')}</span></div>
+            <div><b>Placements</b><span className="chip">{on.length} inclusions</span></div>
           </div>
         )}
-      </div>
 
-      <div className="pc-ac">
-        <div className="pc-lb">Account controls <Info /></div>
-        <div className="pc-sm">Excluded placements: {excluded ? excluded : 'None'}</div>
-        <label className="echk pc-lim">
-          <input type="checkbox" checked={gb('limitedSpend', false)} onChange={(e) => ss('limitedSpend', e.target.checked)} />
-          <span>Allow limited spending to excluded placements<small>We'll aim to spend around 5% of your budget for each excluded placement when it's likely to improve performance. <a className="lnk">About limited spending on placements</a></small></span>
-        </label>
-        <button className="ghost" disabled={!gb('limitedSpend', false)}>Manage excluded placements</button>
-      </div>
-
-      <button className="pc-more" onClick={() => setMore(!more)}>{more ? 'Hide settings ▴' : 'Show more settings ▾'}</button>
-
-      {more && (
-        <div className="pc-set">
-          <div>
-            <div className="pc-lb">Devices and operating systems <Info /></div>
-            <select className="esel" value={devices} onChange={(e) => ss('devices', e.target.value)}>
-              {['All devices', 'Mobile', 'Desktop'].map((o) => <option key={o}>{o}</option>)}
-            </select>
-            <div className="pc-sm">{devices === 'Mobile' ? 'Only mobile devices and all operating systems' : devices === 'Desktop' ? 'Only desktop devices' : 'All devices and operating systems'}</div>
+        {open && <>
+          <div className="pc-blue">
+            <button className="pc-bh" onClick={() => setRules(!rules)}>Placement value rules <Info /><span className={'pc-ch' + (rules ? ' up' : '')}><Icon name="caret" size={14} /></span></button>
+            {rules && (
+              <div className="pc-bb">
+                <p>Prioritize the placements that matter most to your business by adjusting bids for them. <a className="lnk">About value rules</a></p>
+                <button className="ghost">⊕ Create a rule set</button>
+              </div>
+            )}
           </div>
-          <div>
-            <div className="pc-lb">Platforms <Info /></div>
-            <select className="esel" value={platforms} onChange={(e) => ss('platforms', e.target.value)}>
-              {['Facebook and Instagram', 'Facebook, Instagram and Messenger', 'Facebook', 'Instagram'].map((o) => <option key={o}>{o}</option>)}
-            </select>
-          </div>
-          <label className="echk"><input type="checkbox" checked={gb('wifiOnly', false)} onChange={(e) => ss('wifiOnly', e.target.checked)} /><span>Only when connected to Wi-Fi</span></label>
-        </div>
-      )}
 
-      <div className="pc-adv">
-        <button type="button" className={'tg' + (!manual ? ' on' : '')} onClick={() => { ss('advPlacements', manual); if (manual) ss('placements', defaultPlacements); }} />
-        <span>Advantage+ placements</span>
-      </div>
-      <p className="pc-sm">Included: {on.length} · Allowed with limited spending: 0 · Excluded: {excluded}</p>
+          <div className="irow"><div><b>Account controls</b> <Info /><small>Excluded placements: {excluded ? excluded : 'None'}</small></div><button type="button" className="irow-e" aria-label="Edit"><Icon name="pencil" size={14} /></button></div>
+          <hr className="sep-line" />
+          <button className="pc-more" onClick={() => setMore(!more)}>{more ? 'Hide settings ▴' : 'Show more settings ▾'}</button>
 
-      <div className="pc-blue">
-        <button className="pc-bh" onClick={() => setControls(!controls)}>Placement controls <Info /><span className={'pc-ch' + (controls ? ' up' : '')}><Icon name="caret" size={14} /></span></button>
-        {controls && manual && (
-          <div className="pc-groups">
-            {groups.map((grp) => {
-              const sel = grp.items.filter((i) => on.includes(i));
-              const full = sel.length === grp.items.length;
-              const open = !!openG[grp.title];
-              return (
-                <div key={grp.title} className="pc-g">
-                  <div className="pc-gh" onClick={() => setOpenG({ ...openG, [grp.title]: !open })}>
-                    <input
-                      type="checkbox" checked={full} onClick={(e) => e.stopPropagation()}
-                      ref={(el) => { if (el) el.indeterminate = sel.length > 0 && !full; }}
-                      onChange={() => ss('placements', full ? value.filter((x) => !grp.items.includes(x)) : [...new Set([...value, ...grp.items])])}
-                    />
-                    <span className="pc-gi"><GroupIcon title={grp.title} /></span>
-                    <span className="pc-gt">{grp.title} <Info /></span>
-                    <span className={'pc-ch' + (open ? ' up' : '')}><Icon name="caret" size={14} /></span>
-                  </div>
-                  {open && (
-                    <div className="pc-items">
-                      {grp.items.map((i) => (
-                        <label key={i} className="pc-it">
-                          <input type="checkbox" checked={on.includes(i)} onChange={() => toggle(i)} />
-                          <span className="pc-bi"><BrandIcon name={i} /></span>
-                          <span className="pc-n">{i}</span>
-                          <span className="pc-eye"><Eye /></span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
+          {more && <>
+            {dev ? (
+              <div className="pc-blue">
+                <button className="pc-bh" onClick={() => setDev(false)}>Devices and operating systems <Info /><span className="pc-ch up"><Icon name="caret" size={14} /></span></button>
+                <div className="pc-bb">
+                  <div className="dev-sel" onClick={() => setDevMenu(!devMenu)}>{devSet.join(', ') || 'Mobile'}<span>▾</span></div>
+                  {devMenu && <div className="dev-menu">{['Mobile', 'Desktop'].map((d) => <label key={d} className="echk"><input type="checkbox" checked={devSet.includes(d)} onChange={() => toggleDev(d)} /><span>{d}</span></label>)}</div>}
+                  <label className="echk"><input type="checkbox" checked={gb('wifiOnly', false)} onChange={(e) => ss('wifiOnly', e.target.checked)} /><span>Only when connected to Wi-Fi</span></label>
                 </div>
-              );
-            })}
-          </div>
-        )}
-        {controls && !manual && <div className="pc-bb"><p>Advantage+ placements is on: ads can appear in all available placements.</p></div>}
-      </div>
+              </div>
+            ) : <div className="irow" onClick={() => setDev(true)}><div><b>Devices and operating systems</b> <Info /><small>{devText}</small></div></div>}
 
-      <div className="ecoll">
-        <button type="button" className="ecoll-h" onClick={() => setBrand(!brand)}>Brand safety and suitability<span className={brand ? 'up' : ''}><Icon name="caret" size={14} /></span></button>
-        {brand && (
-          <div className="ecoll-b">
-            <p className="pc-t"><b>Brand safety:</b> Meta applies brand safety to all ads through our <a className="lnk">Community Standards</a> and <a className="lnk">Monetization Policies</a>, keeping your ads away from objectionable content.</p>
-            <select className="esel" value={g('brandSafety', 'Standard inventory')} onChange={(e) => ss('brandSafety', e.target.value)}>
-              {['Expanded inventory', 'Standard inventory', 'Limited inventory'].map((o) => <option key={o}>{o}</option>)}
-            </select>
+            {plat ? (
+              <div className="pc-blue">
+                <button className="pc-bh" onClick={() => setPlat(false)}>Platforms <span className="pc-ch up"><Icon name="caret" size={14} /></span></button>
+                <div className="pc-bb plat-grid">
+                  {allPlats.map((p) => <label key={p} className="echk"><input type="checkbox" checked={platList.includes(p)} onChange={() => togglePlat(p)} /><span>{p}{p === 'WhatsApp' && <> <Info /></>}</span></label>)}
+                </div>
+              </div>
+            ) : <div className="irow" onClick={() => setPlat(true)}><div><b>Platforms</b><small>{platforms}</small></div></div>}
+
+            {pl ? (
+              <div className="pc-blue">
+                <button className="pc-bh" onClick={() => setPl(false)}>Placements <span className="pc-ch up"><Icon name="caret" size={14} /></span></button>
+                <div className="pc-bb pl-split">
+                  <div className="pc-groups">
+                    {manual ? groups.map((grp) => {
+                      const sel = grp.items.filter((i) => on.includes(i));
+                      const full = sel.length === grp.items.length;
+                      const gopen = !!openG[grp.title];
+                      return (
+                        <div key={grp.title} className="pc-g">
+                          <div className="pc-gh" onClick={() => setOpenG({ ...openG, [grp.title]: !gopen })}>
+                            <input
+                              type="checkbox" checked={full} onClick={(e) => e.stopPropagation()}
+                              ref={(el) => { if (el) el.indeterminate = sel.length > 0 && !full; }}
+                              onChange={() => ss('placements', full ? value.filter((x) => !grp.items.includes(x)) : [...new Set([...value, ...grp.items])])}
+                            />
+                            <span className="pc-gt">{grp.title} <Info /></span>
+                            <span className={'pc-ch' + (gopen ? ' up' : '')}><Icon name="caret" size={14} /></span>
+                          </div>
+                          {gopen && (
+                            <div className="pc-items">
+                              {grp.items.map((i) => (
+                                <label key={i} className="pc-it">
+                                  <input type="checkbox" checked={on.includes(i)} onChange={() => toggle(i)} />
+                                  <span className="pc-n">{i}</span>
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }) : <p>Advantage+ placements is on: ads can appear in all available placements.</p>}
+                  </div>
+                  <div className="pl-prev"><div className="pl-phone" /><b>Facebook Feed</b><a className="lnk">View media requirement</a></div>
+                </div>
+              </div>
+            ) : <div className="irow" onClick={() => setPl(true)}><div><b>Placements</b><small>Included: {on.length}<br />Allowed with limited spend: 0<br />Excluded: {excluded}</small></div><button type="button" className="irow-e" aria-label="Edit"><Icon name="pencil" size={14} /></button></div>}
+
+            <label className="echk pc-lim">
+              <input type="checkbox" checked={lim} onChange={(e) => ss('limitedSpend', e.target.checked)} />
+              <span>Allow limited spending to excluded placements<small>We'll aim to spend around 5% of your budget for each excluded placement when it's likely to improve performance. <a className="lnk">About limited spending on placements</a></small></span>
+            </label>
+            <button className="ghost" disabled={!lim}>Manage excluded placements</button>
+            <div className="kv"><b>Skippable ads</b><span>Included</span></div>
+          </>}
+
+          <div className="pc-adv">
+            <button type="button" className={'tg' + (!manual ? ' on' : '')} onClick={() => { ss('advPlacements', manual); if (manual) ss('placements', defaultPlacements); }} />
+            <span>Advantage+ placements</span>
           </div>
+        </>}
+      </section>
+      <section className="ecard">
+        <div className="ecard-h"><h3><span className="card-ok inline">✓</span> Brand safety and suitability</h3></div>
+        <p className="pc-t"><b>Brand safety:</b> Meta applies brand safety to all ads through our <a className="lnk">Community Standards</a> and <a className="lnk">Monetization Policies</a>, keeping your ads away from objectionable content.</p>
+        <p className="pc-t"><b>Brand suitability:</b> In some cases, brands want more control over where ads appear. Brand suitability filters or excludes specific topics or publishers. Keep in mind that using these controls can lower your reach and increase costs.</p>
+        <button className="pc-more" onClick={() => setBrand(!brand)}>{brand ? 'Hide more options ▴' : 'Show more options ▾'}</button>
+        {brand && (
+          <select className="esel" value={g('brandSafety', 'Standard inventory')} onChange={(e) => ss('brandSafety', e.target.value)}>
+            {['Expanded inventory', 'Standard inventory', 'Limited inventory'].map((o) => <option key={o}>{o}</option>)}
+          </select>
         )}
-      </div>
-    </section>
+      </section>
+    </>
   );
 }

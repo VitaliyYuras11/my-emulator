@@ -62,6 +62,7 @@ export interface Ad extends Metrics {
   status: Status;
   format: string;
   imageUrl?: string;
+  creativeId?: string;
 }
 
 export interface DailyPoint extends Metrics {

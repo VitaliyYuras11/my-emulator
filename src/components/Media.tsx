@@ -15,7 +15,7 @@ export default function Media({ src, className, style }: { src: string; classNam
       muted
       loop
       playsInline
-      preload="metadata"
+      preload="auto"
       onMouseEnter={(e) => { void e.currentTarget.play().catch(() => {}); }}
       onMouseLeave={(e) => { e.currentTarget.pause(); e.currentTarget.currentTime = 0.1; }}
     />

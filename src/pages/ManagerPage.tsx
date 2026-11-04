@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import Media from '../components/Media';
 import { useNavigate } from 'react-router-dom';
 import type { Ad, AdSet, Campaign, Metrics, Status } from '../../shared/types';
 import DataTable, { type Column } from '../components/DataTable';
 import Icon from '../components/Icon';
+import PIcon from '../components/PreviewIcons';
 import CreateModal from '../components/CreateModal';
-import { money, num, send, useFetch } from '../api';
+import { money, num, refresh, send, useFetch } from '../api';
 import DateRange from '../components/DateRange';
 import StatsChart from '../components/StatsChart';
 import { compute, useRange } from '../dates';
@@ -14,17 +15,46 @@ import { useSelection } from '../selection';
 import { useAccount } from '../account';
 import AccountModal from '../components/AccountModal';
 import CreateViewPanel, { type ViewDraft } from '../components/CreateViewPanel';
+import { editorPath } from '../editorRoutes';
+import { fileToAvatar, useTopAvatar } from '../profiles';
 
 type Level = Kind;
 
 interface View { label: string; icon: string; dot?: boolean; status?: string; delivery?: boolean; search?: string; custom?: boolean; description?: string }
 const views: View[] = [
   { label: 'All ads', icon: 'folder' },
-  { label: 'Active ads', icon: 'plane', dot: true, status: 'ACTIVE' },
   { label: 'Had delivery', icon: 'delivery', delivery: true },
+  { label: 'Actions', icon: 'actionsUp' },
+  { label: 'Active ads', icon: 'plane', status: 'ACTIVE' },
 ];
 const names: Record<Level, string> = { campaigns: 'Campaigns', adsets: 'Ad sets', ads: 'Ads' };
 const loadViews = (): View[] => { try { return JSON.parse(localStorage.getItem('customViews') ?? '[]'); } catch { return []; } };
+const metricChoices = [
+  { key: 'delivery', label: 'Delivery', group: 'Performance' },
+  { key: 'actions', label: 'Actions', group: 'Performance' },
+  { key: 'attr', label: 'Attribution setting', group: 'Performance' },
+  { key: 'results', label: 'Results', group: 'Performance' },
+  { key: 'reach', label: 'Reach', group: 'Performance' },
+  { key: 'freq', label: 'Frequency', group: 'Performance' },
+  { key: 'cpr', label: 'Cost per result', group: 'Performance' },
+  { key: 'leads', label: 'Leads', group: 'Performance' },
+  { key: 'cpl', label: 'Cost per lead', group: 'Performance' },
+  { key: 'reg', label: 'Registrations completed', group: 'Performance' },
+  { key: 'cpreg', label: 'Cost per registration', group: 'Performance' },
+  { key: 'ctr', label: 'CTR (all)', group: 'Performance' },
+  { key: 'cpm', label: 'CPM', group: 'Performance' },
+  { key: 'cpc', label: 'CPC (all)', group: 'Performance' },
+  { key: 'budget', label: 'Budget', group: 'Budget' },
+  { key: 'spent', label: 'Amount spent', group: 'Budget' },
+  { key: 'impr', label: 'Impressions', group: 'Performance' },
+  { key: 'clicks', label: 'Clicks (all)', group: 'Performance' },
+];
+const loadHiddenColumns = (level: Level): string[] => {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(`hiddenMetricColumns:${level}`) ?? '[]');
+    return Array.isArray(saved) && saved.every((x) => typeof x === 'string') ? saved : [];
+  } catch { return []; }
+};
 
 function Toggle({ kind, row }: { kind: Kind; row: { id: string; status: Status } }) {
   const ok = row.status === 'ACTIVE' || row.status === 'PAUSED';
@@ -136,6 +166,7 @@ function campaignCols<T extends Metrics & { id: string; status: Status; name: st
         <div>
           <a className="lnk" onClick={() => onEdit(r)}>{r.name}</a>
           {sub && <div className="sub l">{sub(r)}</div>}
+          <RowActions r={r} onEdit={onEdit} />
         </div>
       ),
     },
@@ -170,19 +201,60 @@ function campaignCols<T extends Metrics & { id: string; status: Status; name: st
   ];
 }
 
-const nameCol = <T extends { name: string; imageUrl?: string }>(title: string, onEdit: (r: T) => void, thumb = false, sub?: (r: T) => string): Column<T> => ({
+const RowActions = <T,>({ r, onEdit }: { r: T; onEdit: (r: T) => void }) => (
+  <div className="rowact">
+    <button><Icon name="chart" size={12} /> Charts</button>
+    <button onClick={() => onEdit(r)}><Icon name="pencil" size={12} /> Edit</button>
+    <button><Icon name="duplicate" size={12} /> Duplicate</button>
+    <button><Icon name="compare" size={12} /> Compare</button>
+    <button aria-label="More"><Icon name="dots" size={12} /></button>
+  </div>
+);
+
+function AdThumb<T extends { imageUrl?: string; name: string; settings?: Record<string, unknown> }>({ r, onOpen }: { r: T; onOpen: (r: T) => void }) {
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const timer = useRef<number>();
+  const s = r.settings ?? {};
+  const page = String(s.page ?? 'Gate of Olympus');
+  const cta = String(s.cta ?? 'Learn more');
+  const show = (el: HTMLElement) => {
+    window.clearTimeout(timer.current);
+    const b = el.getBoundingClientRect();
+    setPos({ left: Math.max(8, Math.min(b.right + 8, window.innerWidth - 268)), top: Math.max(8, Math.min(b.top - 24, window.innerHeight - 500)) });
+  };
+  const hide = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setPos(null), 120); };
+  return (
+    <span className="thumb-wrap" onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={hide}>
+      {r.imageUrl ? <Media className="thumb" src={r.imageUrl} /> : <span className="thumb empty"><Icon name="preview" size={20} /></span>}
+      <span className="thumb-zoom"><Icon name="search" size={10} /></span>
+      {pos && (
+        <div className="ad-pop" style={{ left: pos.left, top: pos.top }} onMouseEnter={() => window.clearTimeout(timer.current)} onMouseLeave={hide} onClick={(e) => e.stopPropagation()}>
+          <div className="ad-pop-h"><span className="ad-pop-av">{page[0]}</span><div><b>{page}</b><small>Sponsored</small></div><span>···</span></div>
+          {s.primaryText ? <div className="ad-pop-t">{String(s.primaryText)}</div> : null}
+          <div className="ad-pop-m">{r.imageUrl ? <Media src={r.imageUrl} /> : <div className="ad-pop-empty">No creative</div>}</div>
+          <div className="ad-pop-c"><b>{String(s.headline ?? r.name)}</b><span>{cta}</span></div>
+          <div className="ad-pop-r"><span><PIcon n="like" s={14} /> Like</span><span><PIcon n="comment" s={14} /> Comment</span><span><PIcon n="share" s={14} /> Share</span></div>
+          <button className="ad-pop-b" onClick={() => onOpen(r)}><Icon name="preview" size={16} /> Open ad preview</button>
+        </div>
+      )}
+    </span>
+  );
+}
+
+const nameCol = <T extends { name: string; imageUrl?: string; settings?: Record<string, unknown> }>(title: string, onEdit: (r: T) => void, thumb = false, sub?: (r: T) => string): Column<T> => ({
   key: 'name', title, width: 280, value: (r) => r.name,
   render: (r) => (
     <div className="namecell">
-      {thumb && (r.imageUrl ? <Media className="thumb" src={r.imageUrl} /> : <span className="thumb empty"><Icon name="preview" size={20} /></span>)}
+      {thumb && <AdThumb r={r} onOpen={onEdit} />}
       <div>
         <span className="nm">{r.name}</span>
         {sub && <div className="sub l">{sub(r)}</div>}
-        <div className="rowact"><button><Icon name="chart" size={12} /> Charts</button><button onClick={() => onEdit(r)}><Icon name="pencil" size={12} /> Edit</button><button><Icon name="duplicate" size={12} /> Duplicate</button><button><Icon name="dots" size={12} /></button></div>
+        <RowActions r={r} onEdit={onEdit} />
       </div>
     </div>
   ),
 });
+
 
 export default function ManagerPage({ level }: { level: Level }) {
   const sel = useSelection();
@@ -193,6 +265,14 @@ export default function ManagerPage({ level }: { level: Level }) {
   const [more, setMore] = useState(false);
   const [custom, setCustom] = useState<View[]>(loadViews);
   const { account } = useAccount();
+  const [topAvatar, setTopAvatar] = useTopAvatar();
+  const avatarInput = useRef<HTMLInputElement>(null);
+  const pickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try { setTopAvatar(await fileToAvatar(file, 128)); } catch { /* unsupported image */ }
+  };
   const { range } = useRange();
   const [showChart, setShowChart] = useState(false);
   const [adsSel, setAdsSel] = useState<string[]>([]);
@@ -200,34 +280,66 @@ export default function ManagerPage({ level }: { level: Level }) {
   const [newKind, setNewKind] = useState<{ kind: Kind; objective?: string } | null>(null);
   const [acctOpen, setAcctOpen] = useState(false);
   const [viewPanel, setViewPanel] = useState(false);
-  const allViews = more ? [...views, ...custom] : [...views.slice(0, 3), ...custom.slice(0, 1)];
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>(() => loadHiddenColumns(level));
+  const [lastUpdated, setLastUpdated] = useState(() => Date.now());
+  useEffect(() => {
+    setHiddenColumns(loadHiddenColumns(level));
+    setColumnsOpen(false);
+  }, [level]);
+  const allViews = more ? [...views, ...custom] : [...views.slice(0, 4), ...custom.slice(0, 1)];
   const hidden = more ? 0 : Math.max(0, custom.length - 1);
   const cur = allViews[view] ?? views[0];
 
-  const p = new URLSearchParams();
   const q = search || cur.search || '';
-  if (q) p.set('search', q);
-  if (cur.status) p.set('status', cur.status);
-  if (cur.delivery) p.set('delivery', '1');
-  if (level !== 'campaigns' && sel.campaigns.length) p.set('campaignIds', sel.campaigns.join(','));
-  if (level === 'ads' && sel.adsets.length) p.set('adSetIds', sel.adsets.join(','));
-  const filterQs = p.toString();
-  if (range.from) p.set('from', range.from);
-  if (range.to) p.set('to', range.to);
-  const url = `/api/${level}?${p}`;
+  const makeUrl = (target: Level) => {
+    const params = new URLSearchParams();
+    if (q) params.set('search', q);
+    if (cur.status) params.set('status', cur.status);
+    if (cur.delivery) params.set('delivery', '1');
+    if (target !== 'campaigns' && sel.campaigns.length) params.set('campaignIds', sel.campaigns.join(','));
+    if (target === 'ads' && sel.adsets.length) params.set('adSetIds', sel.adsets.join(','));
+    if (range.from) params.set('from', range.from);
+    if (range.to) params.set('to', range.to);
+    return `/api/${target}?${params}`;
+  };
+  const campaignUrl = makeUrl('campaigns');
+  const adSetUrl = makeUrl('adsets');
+  const adUrl = makeUrl('ads');
+  const filterParams = new URLSearchParams();
+  if (q) filterParams.set('search', q);
+  if (cur.status) filterParams.set('status', cur.status);
+  if (cur.delivery) filterParams.set('delivery', '1');
+  const filterQs = filterParams.toString();
 
   const nc = sel.campaigns.length;
   const ns = sel.adsets.length;
   const tabLabel = (l: Level) => {
-    if (l === 'adsets') return nc ? `Ad sets for ${nc} Campaign${nc > 1 ? 's' : ''}` : 'Ad sets';
-    if (l === 'ads') return ns ? `Ads for ${ns} Ad set${ns > 1 ? 's' : ''}` : nc ? `Ads for ${nc} Campaign${nc > 1 ? 's' : ''}` : 'Ads';
+    if (l === 'adsets') return 'Ad sets';
+    if (l === 'ads') return 'Ads';
     return 'Campaigns';
   };
-  const selCount = (l: Level) => (l === 'campaigns' ? nc : l === 'adsets' ? ns : 0);
+  const selCount = (l: Level) => (l === 'campaigns' ? nc : l === 'adsets' ? ns : adsSel.length);
   const selected = level === 'campaigns' ? sel.campaigns : level === 'adsets' ? sel.adsets : adsSel;
   const setSelected = level === 'campaigns' ? sel.setCampaigns : level === 'adsets' ? sel.setAdsets : setAdsSel;
   const hasSel = selected.length > 0;
-  const { data, loading, error } = useFetch<any>(url);
+  const campaignsFetch = useFetch<any>(campaignUrl);
+  const adSetsFetch = useFetch<any>(adSetUrl);
+  const adsFetch = useFetch<any>(adUrl);
+  const activeFetch = level === 'campaigns' ? campaignsFetch : level === 'adsets' ? adSetsFetch : adsFetch;
+  const { data, error } = activeFetch;
+  const loading = campaignsFetch.loading || adSetsFetch.loading || adsFetch.loading;
+  const refreshError = !!(campaignsFetch.error || adSetsFetch.error || adsFetch.error);
+  useEffect(() => {
+    if (!loading && !refreshError) setLastUpdated(Date.now());
+  }, [loading, refreshError, campaignsFetch.data, adSetsFetch.data, adsFetch.data]);
+  const updatedLabel = loading
+    ? 'Updating…'
+    : refreshError
+      ? 'Update failed'
+    : Date.now() - lastUpdated < 60_000
+      ? 'Updated just now'
+      : `Updated ${Math.floor((Date.now() - lastUpdated) / 60_000)} min ago`;
   const selRows = data.filter((r) => selected.includes(r.id));
 
   const duplicate = async () => {
@@ -235,7 +347,7 @@ export default function ManagerPage({ level }: { level: Level }) {
       const body: Record<string, unknown> = { name: r.name + ' - Copy', status: 'PAUSED', budget: r.budget, budgetType: r.budgetType };
       if (level === 'campaigns') body.objective = r.objective;
       if (level === 'adsets') Object.assign(body, { campaignId: r.campaignId, audience: r.audience });
-      if (level === 'ads') Object.assign(body, { adSetId: r.adSetId, format: r.format, imageUrl: r.imageUrl });
+      if (level === 'ads') Object.assign(body, { adSetId: r.adSetId, format: r.format, imageUrl: r.imageUrl, creativeId: r.creativeId });
       await send('POST', `/api/${level}`, body);
     }
   };
@@ -245,7 +357,14 @@ export default function ManagerPage({ level }: { level: Level }) {
     setSelected([]);
   };
   const editFirst = () => selRows[0] && goEdit(selRows[0]);
-  const goEdit = (r: { id: string }) => nav(`/edit/${level}/${r.id}`);
+  const goEdit = (r: { id: string; campaignId?: string; adSetId?: string }) => {
+    const selection = {
+      campaignId: level === 'campaigns' ? r.id : r.campaignId,
+      adSetId: level === 'adsets' ? r.id : r.adSetId,
+      adId: level === 'ads' ? r.id : undefined,
+    };
+    nav(editorPath(level, r.id, account.accountId, selection));
+  };
   const saveView = ({ name, description, filters }: ViewDraft) => {
     const v: View = {
       label: name.slice(0, 40), icon: 'folder', custom: true, description,
@@ -259,7 +378,15 @@ export default function ManagerPage({ level }: { level: Level }) {
     setViewPanel(false);
   };
   const filterSummary = [q && `Search: ${q}`, cur.status && `Status: ${cur.status}`, cur.delivery && 'Had delivery'].filter(Boolean).join(' · ');
-  const props = { data, loading, error, selected, onSelect: setSelected, onEdit: goEdit };
+  const toggleColumn = (key: string) => {
+    const next = hiddenColumns.includes(key) ? hiddenColumns.filter((k) => k !== key) : [...hiddenColumns, key];
+    setHiddenColumns(next);
+    localStorage.setItem(`hiddenMetricColumns:${level}`, JSON.stringify(next));
+  };
+  const availableMetricChoices = metricChoices.filter((choice) => level === 'ads'
+    ? !['delivery', 'actions', 'attr', 'budget'].includes(choice.key)
+    : !['leads', 'cpl', 'reg', 'cpreg'].includes(choice.key));
+  const props = { data, loading, error, selected, onSelect: setSelected, onEdit: goEdit, hiddenColumns };
 
   return (
     <div className={'mgr' + (viewPanel ? ' with-panel' : '')}>
@@ -275,11 +402,15 @@ export default function ManagerPage({ level }: { level: Level }) {
           <button className="opp"><Icon name="ring" size={26} /><span className="oppt"><b>Opportunity score</b><small>Add suggestions to improve</small></span><Icon name="caret" size={14} /></button>
         </div>
         <div className="spacer" />
-        <span className="upd">Updated just now</span>
-        <button className="sq" title="Refresh"><Icon name="refresh" size={20} /></button>
+        <span className="upd" aria-live="polite">{updatedLabel}</span>
+        <button type="button" className={'sq' + (loading ? ' refreshing' : '')} title="Refresh campaigns, ad sets, and ads" aria-label="Refresh campaigns, ad sets, and ads" disabled={loading} onClick={refresh}><Icon name="refresh" size={20} /></button>
         <button className="tbtn dis wide">Review and publish</button>
         <button className="sq" title="More"><Icon name="dots" size={16} /></button>
-        <div className="pfp"><span className="pbadge">f</span></div>
+        <div className="pfp" role="button" tabIndex={0} title="Change profile picture" aria-label="Change profile picture" style={topAvatar ? { backgroundImage: `url(${topAvatar})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} onClick={() => avatarInput.current?.click()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') avatarInput.current?.click(); }}>
+          <span className="pbadge">f</span>
+          <input ref={avatarInput} type="file" hidden accept="image/*" onChange={pickAvatar} />
+          {topAvatar && <button type="button" className="pfp-x" title="Reset picture" aria-label="Reset picture" onClick={(e) => { e.stopPropagation(); setTopAvatar(''); }}>✕</button>}
+        </div>
       </div>
 
       <div className="views">
@@ -304,8 +435,13 @@ export default function ManagerPage({ level }: { level: Level }) {
           <div key={l} className={'level' + (level === l ? ' on' : '')} onClick={() => nav('/' + l)}>
             <Icon name={l === 'campaigns' ? 'tabCampaign' : l === 'adsets' ? 'tabAdset' : 'tabAd'} size={24} />
             <span className="lt">{tabLabel(l)}</span>
-            {selCount(l) > 0 && l !== 'ads' && (
-              <span className="chip" onClick={(e) => { e.stopPropagation(); (l === 'campaigns' ? sel.setCampaigns : sel.setAdsets)([]); }}>
+            {selCount(l) > 0 && (
+              <span className="chip" onClick={(e) => {
+                e.stopPropagation();
+                if (l === 'campaigns') sel.setCampaigns([]);
+                else if (l === 'adsets') sel.setAdsets([]);
+                else setAdsSel([]);
+              }}>
                 {selCount(l)} selected <Icon name="closeS" size={12} />
               </span>
             )}
@@ -327,12 +463,32 @@ export default function ManagerPage({ level }: { level: Level }) {
         </div>
         <button className="tbtn sqb" disabled={!hasSel} onClick={remove}><Icon name="trash" size={20} /></button>
         <i className="vsep" />
-        <button className="tbtn"><Icon name="flask" size={20} /> A/B test</button>
-        <button className="tbtn sqb"><Icon name="preview" size={20} /></button>
+        <button className="tbtn"><Icon name="flaskSm" size={14} /> A/B test</button>
+        <button className="tbtn"><Icon name="preview" size={14} /> Preview</button>
         <button className="tbtn plain">More <Icon name="caret" size={14} /></button>
         <div className="spacer" />
         <button className={'tbtn' + (showChart ? ' on' : '')} onClick={() => setShowChart(!showChart)}><Icon name="chart" size={20} /> Charts</button>
-        <button className="tbtn"><Icon name="columns" size={20} /> Columns: Copy of Performance <Icon name="caret" size={14} /></button>
+        <div className="column-picker">
+          <button className="tbtn" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}><Icon name="columns" size={20} /> Columns: {hiddenColumns.length ? 'Customized' : 'Copy of Performance'} <Icon name="caret" size={14} /></button>
+          {columnsOpen && (
+            <div className="column-menu">
+              <div className="column-menu-head"><b>Customize columns</b><button aria-label="Close" onClick={() => setColumnsOpen(false)}>×</button></div>
+              <p>Select the metrics to show. Click a metric cell to edit; calculated metrics may require impressions or spend first.</p>
+              <button className="column-reset" onClick={() => { setHiddenColumns([]); localStorage.removeItem(`hiddenMetricColumns:${level}`); }}>Reset to default</button>
+              {['Performance', 'Budget'].map((group) => (
+                <fieldset key={group}>
+                  <legend>{group}</legend>
+                  {availableMetricChoices.filter((choice) => choice.group === group).map((choice) => (
+                    <label key={choice.key}>
+                      <input type="checkbox" checked={!hiddenColumns.includes(choice.key)} onChange={() => toggleColumn(choice.key)} />
+                      {choice.label}
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
+          )}
+        </div>
         <button className="tbtn"><Icon name="breakdown" size={20} /> Breakdown <Icon name="caret" size={14} /></button>
         <button className="tbtn"><Icon name="reports" size={20} /> <Icon name="caret" size={14} /></button>
         <div className="split">
@@ -356,7 +512,11 @@ export default function ManagerPage({ level }: { level: Level }) {
           onPick={(kind, objective) => { setCreating(false); setNewKind({ kind, objective }); }}
         />
       )}
-      {newKind && <EntityModal kind={newKind.kind} presetObjective={newKind.objective} onClose={() => setNewKind(null)} onSaved={(r) => nav(`/edit/${newKind.kind}/${r.id}`)} />}
+      {newKind && <EntityModal kind={newKind.kind} presetObjective={newKind.objective} onClose={() => setNewKind(null)} onSaved={(r) => nav(editorPath(newKind.kind, r.id, account.accountId, {
+        campaignId: newKind.kind === 'campaigns' ? r.id : r.campaignId,
+        adSetId: newKind.kind === 'adsets' ? r.id : r.adSetId,
+        adId: newKind.kind === 'ads' ? r.id : undefined,
+      }))} />}
       {editing && <EntityModal kind={level} initial={editing} onClose={() => setEditing(null)} />}
       {acctOpen && <AccountModal onClose={() => setAcctOpen(false)} />}
       {viewPanel && <CreateViewPanel onClose={() => setViewPanel(false)} onSave={saveView} filterSummary={filterSummary} />}
@@ -371,23 +531,23 @@ function Err({ msg }: { msg: string }) {
 interface ListProps<T> {
   data: T[]; loading: boolean; error: string;
   selected: string[]; onSelect: (ids: string[]) => void; onEdit: (r: T) => void;
+  hiddenColumns: string[];
 }
 
-function Campaigns({ data, loading, error, selected, onSelect, onEdit }: ListProps<Campaign>) {
+function Campaigns({ data, loading, error, selected, onSelect, onEdit, hiddenColumns }: ListProps<Campaign>) {
   const { range } = useRange();
-  const cols = withEdit(campaignCols<Campaign>('campaigns', onEdit, 'Campaign', (r) => r.objective, (r) => `${money(r.budget)} ${r.budgetType}`), 'campaigns', range);
-  return (<><Err msg={error} /><DataTable rows={data} columns={cols} rowId={(r) => r.id} selected={selected} onSelect={onSelect} loading={loading} footerLabel="campaigns" /></>);
+  const cols = withEdit(campaignCols<Campaign>('campaigns', onEdit, 'Campaign', (r) => r.objective, (r) => `${money(r.budget)} ${r.budgetType}`), 'campaigns', range).filter((c) => c.key === 'status' || c.key === 'name' || !hiddenColumns.includes(c.key));
+  return (<><Err msg={error} /><DataTable rows={data} columns={cols} rowId={(r) => r.id} selected={selected} onSelect={onSelect} loading={loading} footerLabel="campaigns" storageKey="campaigns" /></>);
 }
 
-function AdSets({ data, loading, error, selected, onSelect, onEdit }: ListProps<AdSet>) {
+function AdSets({ data, loading, error, selected, onSelect, onEdit, hiddenColumns }: ListProps<AdSet>) {
   const { range } = useRange();
-  const cols = withEdit(campaignCols<AdSet>('adsets', onEdit, 'Ad set', () => 'Sales', (r) => `${money(r.budget)} ${r.budgetType}`, (r) => r.campaignName), 'adsets', range);
-  return (<><Err msg={error} /><DataTable rows={data} columns={cols} rowId={(r) => r.id} selected={selected} onSelect={onSelect} loading={loading} footerLabel="ad sets" /></>);
+  const cols = withEdit(campaignCols<AdSet>('adsets', onEdit, 'Ad set', () => 'Sales', (r) => `${money(r.budget)} ${r.budgetType}`, (r) => r.campaignName), 'adsets', range).filter((c) => c.key === 'status' || c.key === 'name' || !hiddenColumns.includes(c.key));
+  return (<><Err msg={error} /><DataTable rows={data} columns={cols} rowId={(r) => r.id} selected={selected} onSelect={onSelect} loading={loading} footerLabel="ad sets" storageKey="adsets" /></>);
 }
 
-function Ads({ data, loading, error, selected, onSelect, onEdit }: ListProps<Ad>) {
+function Ads({ data, loading, error, selected, onSelect, onEdit, hiddenColumns }: ListProps<Ad>) {
   const { range } = useRange();
-  const cols = withEdit<Ad>([offOn<Ad>('ads'), nameCol<Ad>('Ad', onEdit, true), ...metricCols<Ad>()], 'ads', range);
-  return (<><Err msg={error} /><DataTable rows={data} columns={cols} rowId={(r) => r.id} selected={selected} onSelect={onSelect} loading={loading} footerLabel="ads" /></>);
+  const cols = withEdit<Ad>([offOn<Ad>('ads'), nameCol<Ad>('Ad', onEdit, true), ...metricCols<Ad>()], 'ads', range).filter((c) => c.key === 'status' || c.key === 'name' || !hiddenColumns.includes(c.key));
+  return (<><Err msg={error} /><DataTable rows={data} columns={cols} rowId={(r) => r.id} selected={selected} onSelect={onSelect} loading={loading} footerLabel="ads" storageKey="ads" /></>);
 }
-

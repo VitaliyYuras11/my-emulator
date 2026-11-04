@@ -17,6 +17,10 @@ const paths: Record<string, string> = {
   up: 'M6 15l6-6 6 6',
   camera: 'M4 8h3l1.500-2h7L17 8h3v11H4zM12 16.500a3 3 0 100-6 3 3 0 000 6z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  desktop: 'M3 4h18v13H3zM8 21h8M12 17v4',
+  phone: 'M7 2.5h10v19H7zM10 5h4M11 18.5h2',
+  screen: 'M5 3h14v18H5zM9 6h6',
+  check: 'M5 12l4 4L19 6',
 };
 
 export default function PIcon({ n, s = 18, fill }: P) {

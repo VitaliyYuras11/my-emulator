@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Icon from './Icon';
+import ProfilesSettings from './ProfilesSettings';
 
 const flyout = [
   { icon: 'gauge', label: 'Account Overview', to: '' },
@@ -17,11 +18,13 @@ const bottom = ['help', 'gear', 'search', 'bug'];
 export default function Layout({ children }: { children: ReactNode }) {
   const [banner, setBanner] = useState(false);
   const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
   const nav = useNavigate();
-  const editor = useLocation().pathname.startsWith('/edit/');
+  const pathname = useLocation().pathname;
+  const editor = pathname.startsWith('/edit/') || pathname.startsWith('/manage/');
 
   return (
-    <div className="app">
+    <div className={'app' + (editor ? ' editor-layout' : '')}>
       <nav className="rail-left">
         <img className="meta" src="/meta.svg" alt="Meta" width={28} height={28} onClick={() => setOpen(!open)} />
         <button className="bell" title="Notifications"><Icon name="bell" size={24} /><span className="notif">29</span></button>
@@ -30,7 +33,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <button
             key={f.icon}
             title={f.label}
-            className={'rail-btn' + (f.to === '/campaigns' ? ' active' : '')}
+            className={'rail-btn' + (f.to === pathname ? ' active' : '')}
             onClick={() => f.to && nav(f.to)}
           >
             <Icon name={f.icon} size={24} />
@@ -39,9 +42,11 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="spacer" />
         <hr />
         {bottom.map((i) => (
-          <button key={i} className="rail-btn sm"><Icon name={i} size={20} /></button>
+          <button key={i} className="rail-btn sm" title={i === 'gear' ? 'Settings' : undefined} onClick={() => { if (i === 'gear') setSettings(true); }}><Icon name={i} size={20} /></button>
         ))}
       </nav>
+
+      {settings && <ProfilesSettings onClose={() => setSettings(false)} />}
 
       {open && (
         <>
@@ -54,7 +59,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             {flyout.map((f) => (
               <button
                 key={f.label}
-                className={'fo-item' + (f.to === '/campaigns' ? ' active' : '')}
+                className={'fo-item' + (f.to === pathname ? ' active' : '')}
                 onClick={() => { if (f.to) nav(f.to); setOpen(false); }}
               >
                 <Icon name={f.icon} size={24} /><span>{f.label}</span>
@@ -62,7 +67,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             ))}
             <hr />
             <button className="fo-item"><Icon name="help" size={20} /><span>Help</span></button>
-            <div className="fo-row"><Icon name="gear" size={20} /><Icon name="search" size={20} /><Icon name="bug" size={20} /></div>
+            <div className="fo-row"><button type="button" className="fo-gear" title="Settings" onClick={() => { setSettings(true); setOpen(false); }}><Icon name="gear" size={20} /></button><Icon name="search" size={20} /><Icon name="bug" size={20} /></div>
           </aside>
         </>
       )}

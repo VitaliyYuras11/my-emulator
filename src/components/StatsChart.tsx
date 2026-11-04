@@ -55,7 +55,7 @@ export default function StatsChart({ url }: { url: string }) {
           {ticks.map((t) => (
             <g key={t}>
               <line x1={PL} x2={W - PR} y1={y(view.max * t)} y2={y(view.max * t)} stroke="#e4e6ea" />
-              <text x={PL - 6} y={y(view.max * t) + 4} textAnchor="end" fontSize="11" fill="#65676b">{m.fmt(view.max * t)}</text>
+              <text x={PL - 6} y={y(view.max * t) + 4} textAnchor="end" fontSize="11" fill="#65686c">{m.fmt(view.max * t)}</text>
             </g>
           ))}
           {ratio ? (
@@ -67,7 +67,7 @@ export default function StatsChart({ url }: { url: string }) {
           )}
           {data.map((d, i) => (
             <g key={d.date}>
-              {i % labelEvery === 0 && <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#65676b">{d.date.slice(5)}</text>}
+              {i % labelEvery === 0 && <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#65686c">{d.date.slice(5)}</text>}
               <rect x={PL + view.step * i} y={PT} width={view.step} height={H - PT - PB} fill="transparent" onMouseEnter={() => setHover(i)} />
             </g>
           ))}

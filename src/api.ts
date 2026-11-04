@@ -22,7 +22,10 @@ export function useFetch<T>(url: string) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    const l = () => setTick((t) => t + 1);
+    const l = () => {
+      setLoading(true);
+      setTick((t) => t + 1);
+    };
     listeners.add(l);
     return () => { listeners.delete(l); };
   }, []);

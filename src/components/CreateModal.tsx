@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Kind } from './EntityModal';
 
-const svg = (d: ReactNode) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1c2b33" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+const svg = (d: ReactNode) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#080809" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 const objectives: { name: string; icon: ReactNode }[] = [
   { name: 'Awareness', icon: svg(<><path d="M3 11v3a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z" /><path d="M16.5 9a4 4 0 0 1 0 6" /></>) },
   { name: 'Traffic', icon: svg(<path d="M5 3l14 8-6 2-2 6z" />) },

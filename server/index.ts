@@ -124,9 +124,18 @@ const col = {
   campaigns: db.collection<Campaign>('campaigns'),
   adsets: db.collection<AdSet>('adsets'),
   ads: db.collection<Ad>('ads'),
+  creatives: db.collection<CreativeDoc>('creatives'),
   history: db.collection<HistoryItem>('history'),
   stats: db.collection<StatDoc>('stats'),
 };
+interface CreativeDoc {
+  id: string;
+  name: string;
+  mediaUrl: string;
+  mediaType: string;
+  createdAt: string;
+  updatedAt: string;
+}
 interface StatDoc extends StatValues {
   adId: string;
   adSetId: string;
@@ -271,6 +280,7 @@ async function seedIfEmpty() {
   await col.stats.createIndex({ adId: 1, date: 1 }, { unique: true });
   await col.stats.createIndex({ campaignId: 1, date: 1 });
   await col.stats.createIndex({ adSetId: 1, date: 1 });
+  await col.creatives.createIndex({ id: 1 }, { unique: true });
 }
 
 const app = express();
@@ -456,9 +466,114 @@ function pickFields(kind: Kind, b: Record<string, unknown>) {
   if (kind === 'adsets' && typeof b.audience === 'string') out.audience = b.audience;
   if (kind === 'ads' && typeof b.format === 'string') out.format = b.format;
   if (kind === 'ads' && typeof b.imageUrl === 'string' && (b.imageUrl === '' || /^\/uploads\/[\w.-]+$/.test(b.imageUrl))) out.imageUrl = b.imageUrl;
+  if (kind === 'ads' && typeof b.creativeId === 'string' && (b.creativeId === '' || /^[\w-]{1,80}$/.test(b.creativeId))) out.creativeId = b.creativeId;
   if (b.settings !== undefined) out.settings = cleanSettings(b.settings);
   return out;
 }
+
+app.get('/api/creatives', wrap(async (_req, res) => {
+  const [creatives, counts] = await Promise.all([
+    col.creatives.find({}, noId).sort({ updatedAt: -1 }).toArray(),
+    col.ads.aggregate<{ _id: string; count: number }>([
+      { $match: { creativeId: { $type: 'string', $ne: '' } } },
+      { $group: { _id: '$creativeId', count: { $sum: 1 } } },
+    ]).toArray(),
+  ]);
+  const usage = new Map(counts.map((row) => [row._id, row.count]));
+  res.json(creatives.map((creative) => ({ ...creative, adCount: usage.get(creative.id) ?? 0 })));
+}));
+
+app.post('/api/creatives', wrap(async (req, res) => {
+  const body = req.body ?? {};
+  const name = String(body.name ?? '').trim().slice(0, 120);
+  const mediaUrl = String(body.mediaUrl ?? '');
+  const mediaType = String(body.mediaType ?? '');
+  if (!name) return void res.status(400).json({ error: 'Creative name is required' });
+  if (!/^\/uploads\/[\w.-]+$/.test(mediaUrl)) return void res.status(400).json({ error: 'A valid uploaded media file is required' });
+  if (!Object.prototype.hasOwnProperty.call(imageExt, mediaType)) return void res.status(400).json({ error: 'Unsupported creative media type' });
+  const now = new Date().toISOString();
+  const creative: CreativeDoc = { id: `${Date.now()}${Math.floor(Math.random() * 1000)}`, name, mediaUrl, mediaType, createdAt: now, updatedAt: now };
+  await col.creatives.insertOne(creative);
+  res.status(201).json({ ...creative, adCount: 0 });
+}));
+
+app.patch('/api/creatives/:id', wrap(async (req, res) => {
+  const creative = await col.creatives.findOne({ id: req.params.id }, noId);
+  if (!creative) return void res.status(404).json({ error: 'Creative not found' });
+  const body = req.body ?? {};
+  const patch: Partial<CreativeDoc> = {};
+  if (typeof body.name === 'string') {
+    const name = body.name.trim().slice(0, 120);
+    if (!name) return void res.status(400).json({ error: 'Creative name is required' });
+    patch.name = name;
+  }
+  if (typeof body.mediaUrl === 'string') {
+    if (!/^\/uploads\/[\w.-]+$/.test(body.mediaUrl)) return void res.status(400).json({ error: 'A valid uploaded media file is required' });
+    if (typeof body.mediaType !== 'string' || !Object.prototype.hasOwnProperty.call(imageExt, body.mediaType)) return void res.status(400).json({ error: 'Unsupported creative media type' });
+    patch.mediaUrl = body.mediaUrl;
+    patch.mediaType = body.mediaType;
+  }
+  if (!Object.keys(patch).length) return void res.status(400).json({ error: 'No creative changes provided' });
+  patch.updatedAt = new Date().toISOString();
+  await col.creatives.updateOne({ id: creative.id }, { $set: patch });
+  if (patch.mediaUrl) await col.ads.updateMany({ creativeId: creative.id }, { $set: { imageUrl: patch.mediaUrl, format: patch.mediaType?.startsWith('video/') ? 'Video' : 'Single image' } });
+  res.json({ ...creative, ...patch });
+}));
+
+app.delete('/api/creatives/:id', wrap(async (req, res) => {
+  const creative = await col.creatives.findOne({ id: req.params.id }, noId);
+  if (!creative) return void res.status(404).json({ error: 'Creative not found' });
+  const ad = await col.ads.findOne({ creativeId: creative.id }, { projection: { _id: 0, id: 1 } });
+  if (ad) return void res.status(409).json({ error: 'This creative is used by ads. Remove it from those ads before deleting it.' });
+  await col.creatives.deleteOne({ id: creative.id });
+  res.status(204).end();
+}));
+
+app.post('/api/creatives/create-campaign', wrap(async (req, res) => {
+  const body = req.body ?? {};
+  const campaignName = String(body.name ?? '').trim().slice(0, 120);
+  const objective = ['Awareness', 'Traffic', 'Engagement', 'Leads', 'App promotion', 'Sales'].includes(body.objective) ? body.objective : '';
+  const creativeIds = Array.isArray(body.creativeIds) ? [...new Set(body.creativeIds.filter((value: unknown) => typeof value === 'string'))] as string[] : [];
+  if (!campaignName) return void res.status(400).json({ error: 'Campaign name is required' });
+  if (!objective) return void res.status(400).json({ error: 'A valid campaign objective is required' });
+  if (!creativeIds.length || creativeIds.length > 20) return void res.status(400).json({ error: 'Choose between 1 and 20 creatives' });
+  const creatives = await col.creatives.find({ id: { $in: creativeIds } }, noId).toArray();
+  if (creatives.length !== creativeIds.length) return void res.status(404).json({ error: 'One or more creatives were not found' });
+
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const campaignId = `c${suffix}`;
+  const adSetId = `${campaignId}-s1`;
+  const campaign: Campaign = {
+    ...metrics(), id: campaignId, name: campaignName, status: 'PAUSED', objective, budget: 20, budgetType: 'Daily',
+    createdAt: new Date().toISOString(),
+  };
+  const adSet: AdSet = {
+    ...metrics(),
+    id: adSetId, campaignId, campaignName, name: `${campaignName} - Ad set`, status: 'PAUSED',
+    budget: 10, budgetType: 'Daily', audience: 'Broad 18-45', schedule: 'Ongoing',
+  };
+  const ads: Ad[] = creatives.map((creative, index) => ({
+    ...metrics(),
+    id: `${adSetId}-a${index + 1}`, campaignId, campaignName, adSetId, adSetName: adSet.name,
+    name: `${creative.name} - Ad`, status: 'PAUSED',
+    format: creative.mediaType.startsWith('video/') ? 'Video' : 'Single image',
+    imageUrl: creative.mediaUrl, creativeId: creative.id,
+  }));
+
+  try {
+    await col.campaigns.insertOne(campaign);
+    await col.adsets.insertOne(adSet);
+    await col.ads.insertMany(ads);
+  } catch (error) {
+    await col.ads.deleteMany({ id: { $in: ads.map((ad) => ad.id) } });
+    await col.adsets.deleteOne({ id: adSetId });
+    await col.campaigns.deleteOne({ id: campaignId });
+    throw error;
+  }
+  await logChange('campaigns', campaign.name, 'Campaign created from creative');
+  for (const ad of ads) await logChange('ads', ad.name, 'Ad created from saved creative');
+  res.status(201).json({ campaignId, adSetId, adIds: ads.map((ad) => ad.id) });
+}));
 
 // campaign with all its ad sets and ads (names/status only) for the editor's left tree
 app.get('/api/tree/:campaignId', wrap(async (req, res) => {
@@ -484,6 +599,9 @@ app.post('/api/:kind', wrap(async (req, res) => {
   const b = req.body ?? {};
   const f = pickFields(kind, b);
   if (!f.name) return void res.status(400).json({ error: 'Name is required' });
+  if (kind === 'ads' && typeof f.creativeId === 'string' && f.creativeId && !(await col.creatives.findOne({ id: f.creativeId }, { projection: { _id: 0, id: 1 } }))) {
+    return void res.status(400).json({ error: 'Creative not found' });
+  }
   const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   let doc: Record<string, any> = { status: 'PAUSED', ...f, id };
   if (kind === 'campaigns') {
@@ -509,6 +627,10 @@ app.patch('/api/:kind/:id', wrap(async (req, res) => {
   const cur = await c.findOne({ id: req.params.id }, noId);
   if (!cur) return void res.status(404).json({ error: 'Not found' });
   const patch = pickFields(kind, req.body ?? {});
+  if (kind === 'ads' && typeof patch.creativeId === 'string' && patch.creativeId && !(await col.creatives.findOne({ id: patch.creativeId }, { projection: { _id: 0, id: 1 } }))) {
+    return void res.status(400).json({ error: 'Creative not found' });
+  }
+  if (kind === 'ads' && patch.imageUrl !== undefined && patch.imageUrl !== cur.imageUrl && patch.creativeId === undefined) patch.creativeId = '';
   const next = { ...cur, ...patch } as Record<string, any>;
   if (patch.settings) next.settings = { ...(cur.settings ?? {}), ...(patch.settings as object) };
   await c.updateOne({ id: req.params.id }, { $set: next });
