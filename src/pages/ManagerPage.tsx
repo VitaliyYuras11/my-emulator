@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState } from 'react';
-import Media from '../components/Media';
+import Media, { isVideo } from '../components/Media';
 import { useNavigate } from 'react-router-dom';
 import type { Ad, AdSet, Campaign, Metrics, Status } from '../../shared/types';
 import DataTable, { type Column } from '../components/DataTable';
@@ -16,7 +16,7 @@ import { useAccount } from '../account';
 import AccountModal from '../components/AccountModal';
 import CreateViewPanel, { type ViewDraft } from '../components/CreateViewPanel';
 import { editorPath } from '../editorRoutes';
-import { fileToAvatar, useTopAvatar } from '../profiles';
+import { fileToAvatar, useProfiles, useTopAvatar } from '../profiles';
 
 type Level = Kind;
 
@@ -216,7 +216,9 @@ function AdThumb<T extends { imageUrl?: string; name: string; settings?: Record<
   const timer = useRef<number>();
   const s = r.settings ?? {};
   const page = String(s.page ?? 'Gate of Olympus');
-  const cta = String(s.cta ?? 'Learn more');
+  const cta = String(s.cta || 'Download');
+  const profiles = useProfiles();
+  const pageIcon = profiles.find((p) => p.name === page)?.icon || String(s.pageProfileIcon || s.adIcon || '');
   const show = (el: HTMLElement) => {
     window.clearTimeout(timer.current);
     const b = el.getBoundingClientRect();
@@ -229,10 +231,10 @@ function AdThumb<T extends { imageUrl?: string; name: string; settings?: Record<
       <span className="thumb-zoom"><Icon name="search" size={10} /></span>
       {pos && (
         <div className="ad-pop" style={{ left: pos.left, top: pos.top }} onMouseEnter={() => window.clearTimeout(timer.current)} onMouseLeave={hide} onClick={(e) => e.stopPropagation()}>
-          <div className="ad-pop-h"><span className="ad-pop-av">{page[0]}</span><div><b>{page}</b><small>Sponsored</small></div><span>···</span></div>
+          <div className="ad-pop-h"><span className="ad-pop-av">{pageIcon ? <img src={pageIcon} alt="" /> : page[0]}</span><div><b>{page}</b><small>Sponsored</small></div><span>···</span></div>
           {s.primaryText ? <div className="ad-pop-t">{String(s.primaryText)}</div> : null}
           <div className="ad-pop-m">{r.imageUrl ? <Media src={r.imageUrl} /> : <div className="ad-pop-empty">No creative</div>}</div>
-          <div className="ad-pop-c"><b>{String(s.headline ?? r.name)}</b><span>{cta}</span></div>
+          <div className="ad-pop-c"><b>{isVideo(r.imageUrl) ? page : String(s.headline || r.name)}</b><span>{cta}</span></div>
           <div className="ad-pop-r"><span><PIcon n="like" s={14} /> Like</span><span><PIcon n="comment" s={14} /> Comment</span><span><PIcon n="share" s={14} /> Share</span></div>
           <button className="ad-pop-b" onClick={() => onOpen(r)}><Icon name="preview" size={16} /> Open ad preview</button>
         </div>
@@ -386,6 +388,26 @@ export default function ManagerPage({ level }: { level: Level }) {
   const availableMetricChoices = metricChoices.filter((choice) => level === 'ads'
     ? !['delivery', 'actions', 'attr', 'budget'].includes(choice.key)
     : !['leads', 'cpl', 'reg', 'cpreg'].includes(choice.key));
+  const [dragKey, setDragKey] = useState('');
+  const [, setOrderTick] = useState(0);
+  const storedOrder = (): string[] => {
+    const read = (k: string): string[] => { try { return JSON.parse(localStorage.getItem(k + level) ?? '[]'); } catch { return []; } };
+    const o = read('colOrder:');
+    return [...o, ...read('colShown:').filter((k) => !o.includes(k))];
+  };
+  const order0 = storedOrder();
+  const rank0 = (k: string) => { const i = order0.indexOf(k); return i < 0 ? 1e6 : i; };
+  const orderedChoices = availableMetricChoices.map((c, i) => ({ c, i })).sort((a, b) => rank0(a.c.key) - rank0(b.c.key) || a.i - b.i).map((x) => x.c);
+  const moveColumn = (to: string) => {
+    if (!dragKey || dragKey === to) { setDragKey(''); return; }
+    const keys = orderedChoices.map((c) => c.key);
+    keys.splice(keys.indexOf(dragKey), 1);
+    keys.splice(keys.indexOf(to), 0, dragKey);
+    localStorage.setItem('colOrder:' + level, JSON.stringify(keys));
+    window.dispatchEvent(new Event('colorder'));
+    setDragKey('');
+    setOrderTick((n) => n + 1);
+  };
   const props = { data, loading, error, selected, onSelect: setSelected, onEdit: goEdit, hiddenColumns };
 
   return (
@@ -442,7 +464,7 @@ export default function ManagerPage({ level }: { level: Level }) {
                 else if (l === 'adsets') sel.setAdsets([]);
                 else setAdsSel([]);
               }}>
-                {selCount(l)} selected <Icon name="closeS" size={12} />
+                {selCount(l)} selected <b style={{fontSize:14,lineHeight:1}}>×</b>
               </span>
             )}
           </div>
@@ -478,8 +500,8 @@ export default function ManagerPage({ level }: { level: Level }) {
               {['Performance', 'Budget'].map((group) => (
                 <fieldset key={group}>
                   <legend>{group}</legend>
-                  {availableMetricChoices.filter((choice) => choice.group === group).map((choice) => (
-                    <label key={choice.key}>
+                  {orderedChoices.filter((choice) => choice.group === group).map((choice) => (
+                    <label key={choice.key} className={'col-item' + (dragKey === choice.key ? ' dragging' : '')} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', choice.key); setDragKey(choice.key); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); moveColumn(choice.key); }} onDragEnd={() => setDragKey('')}>
                       <input type="checkbox" checked={!hiddenColumns.includes(choice.key)} onChange={() => toggleColumn(choice.key)} />
                       {choice.label}
                     </label>

@@ -75,7 +75,10 @@ export const Collapsible = ({ title, children, open: o = false }: { title: strin
   );
 };
 
-export const Badge = ({ on, label }: { on: boolean; label: string }) => <span className={'ebadge' + (on ? ' on' : '')}>{label}</span>;
+export const Badge = ({ on, label }: { on: boolean; label: string }) => {
+  const spark = label.startsWith('✦');
+  return <span className={'ebadge' + (on ? ' on' : '')}>{spark && <i className="spark" aria-hidden="true" />}{spark ? label.replace(/^✦\s*/, '') : label}</span>;
+};
 
 export const CCard = ({ title, extra, children, open: o = true, ok = true }: { title: ReactNode; extra?: ReactNode; children: ReactNode; open?: boolean; ok?: boolean }) => {
   const [open, setOpen] = useState(o);
@@ -127,7 +130,7 @@ export function FeedPreview({ page, pageIcon, text, headline, cta, image, url, r
         {video && <Controls />}
       </div>
       <div className="fp-cta">
-        <div>{!video && <small>{host || 'WEBSITE.COM'}</small>}<b>{headline || 'Headline'}</b></div>
+        <div>{!video && <small>{host || 'WEBSITE.COM'}</small>}<b>{(video ? page : headline) || 'Headline'}</b></div>
         <button type="button">{cta}</button>
       </div>
       <div className="fp-react"><span><PIcon n="like" s={14} /> Like</span><span><PIcon n="comment" s={14} /> Comment</span><span><PIcon n="share" s={14} /> Share</span></div>
@@ -150,8 +153,7 @@ export function StoryPreview({ page, pageIcon, cta, image, kind }: PreviewProps 
       {kind === 'story' && (
         <div className="sp-top"><span className="sp-bar" /><div className="sp-who">{av}<b>{page || 'Your Page'}</b><small>Sponsored</small><span className="spacer" /><PIcon n="more" s={16} /></div></div>
       )}
-      <div className="sp-media">{image ? <Media src={image} /> : <span><Icon name="preview" size={36} /></span>}</div>
-      {image && <Controls />}
+      <div className="sp-media"><div className="sp-frame">{image ? <Media src={image} /> : <span><Icon name="preview" size={36} /></span>}{image && <Controls />}</div></div>
       {kind === 'story' ? (
         <div className="sp-bot">
           <PIcon n="up" s={16} />

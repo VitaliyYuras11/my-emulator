@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from './Icon';
 
 export interface Column<T> {
@@ -52,6 +52,12 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
   const orderKey = storageKey ? `colOrder:${storageKey}` : '';
   const [order, setOrder] = useState<string[]>(() => { try { return orderKey ? JSON.parse(localStorage.getItem(orderKey) ?? '[]') : []; } catch { return []; } });
   const [drag, setDrag] = useState<{ from: string; over: string } | null>(null);
+  useEffect(() => {
+    if (!orderKey) return;
+    const sync = () => { try { setOrder(JSON.parse(localStorage.getItem(orderKey) ?? '[]')); } catch { setOrder([]); } };
+    window.addEventListener('colorder', sync);
+    return () => window.removeEventListener('colorder', sync);
+  }, [orderKey]);
   const pinned = (k: string) => k === 'status' || k === 'name';
   const columns = useMemo(() => {
     const fixed = baseColumns.filter((c) => pinned(c.key));
@@ -59,13 +65,14 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
     const rank = (k: string) => { const i = order.indexOf(k); return i < 0 ? 1e6 : i; };
     return [...fixed, ...rest.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c.key) - rank(b.c.key) || a.i - b.i).map((x) => x.c)];
   }, [baseColumns, order]);
+  useEffect(() => { if (storageKey) localStorage.setItem('colShown:' + storageKey, JSON.stringify(columns.map((c) => c.key).filter((k) => !pinned(k)))); }, [columns, storageKey]);
   const drop = (to: string) => {
     if (!drag || drag.from === to || pinned(to)) { setDrag(null); return; }
     const keys = columns.map((c) => c.key).filter((k) => !pinned(k));
     keys.splice(keys.indexOf(drag.from), 1);
     keys.splice(keys.indexOf(to), 0, drag.from);
     setOrder(keys);
-    if (orderKey) localStorage.setItem(orderKey, JSON.stringify(keys));
+    if (orderKey) { localStorage.setItem(orderKey, JSON.stringify(keys)); window.dispatchEvent(new Event('colorder')); }
     setDrag(null);
   };
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);

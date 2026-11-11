@@ -274,7 +274,7 @@ export default function EditorPage() {
         style={{ paddingLeft: 10 + depth * 18 }}
         onClick={() => go(editorTo(kind, nodeId))}
       >
-        <span className="tn-ic">{kind === 'adsets' ? <svg className="svg" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4"><rect x="1.7" y="1.7" width="5" height="5" rx="1" /><rect x="9.3" y="1.7" width="5" height="5" rx="1" /><rect x="1.7" y="9.3" width="5" height="5" rx="1" /><rect x="9.3" y="9.3" width="5" height="5" rx="1" /></svg> : <Icon name={kind === 'campaigns' ? 'folder' : 'tabAd'} size={18} />}</span>
+        <span className="tn-ic">{kind === 'adsets' ? <svg className="svg" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4"><rect x="1.7" y="1.7" width="5" height="5" rx="1" /><rect x="9.3" y="1.7" width="5" height="5" rx="1" /><rect x="1.7" y="9.3" width="5" height="5" rx="1" /><rect x="9.3" y="9.3" width="5" height="5" rx="1" /></svg> : kind === 'campaigns' ? <svg className="svg" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"><path d="M1.7 3.6c0-.5.4-.9.9-.9h3.1l1.4 1.6h5.3c.5 0 .9.4.9.9v6.3c0 .5-.4.9-.9.9H2.6c-.5 0-.9-.4-.9-.9z" /></svg> : nodeId === id ? <Icon name="tabAd" size={18} /> : <svg className="svg" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"><rect x="1.65" y="1.65" width="12.7" height="12.7" rx="1.8" /><circle cx="4.6" cy="4.6" r=".6" fill="currentColor" /><path d="M7.6 4.6h4.6" /></svg>}</span>
         <a title={name} onClick={(event) => { event.preventDefault(); event.stopPropagation(); go(editorTo(kind, nodeId)); }}>{name}</a>
         {kind === 'adsets' && <button type="button" className="tn-add" title="Create ad in this ad set" aria-label="Create ad" onClick={(event) => { event.stopPropagation(); void treeAction(kind, nodeId, name, 'addAd'); }}><Icon name="plus" size={16} /></button>}
         <button className="tn-m" onClick={(event) => { event.stopPropagation(); setMenu(menu === nodeId ? '' : nodeId); }}><Icon name="dots" size={14} /></button>
@@ -295,7 +295,7 @@ export default function EditorPage() {
     ? ga('carouselMedia', [])[0] || draft.imageUrl || undefined
     : draft.imageUrl || undefined;
   const prev = {
-    page: g('page', 'Gate of Olympus'), pageIcon: profilesList.find((p) => p.name === g('page', 'Gate of Olympus'))?.icon || g('pageProfileIcon', g('adIcon', '')), igIcon: g('igProfileIcon', ''), text: g('primaryText', ''), headline: g('headline', draft.name), cta: g('cta', 'Learn more'),
+    page: g('page', 'Gate of Olympus'), pageIcon: profilesList.find((p) => p.name === g('page', 'Gate of Olympus'))?.icon || g('pageProfileIcon', g('adIcon', '')), igIcon: g('igProfileIcon', ''), text: g('primaryText', ''), headline: g('headline', draft.name), cta: g('cta', 'Download'),
     image: imageSrc, url: g('url', ''),
   };
 
@@ -388,7 +388,7 @@ export default function EditorPage() {
             )}
             {level === 'ads' && (
               <>
-                <div className="rec-bar"><span className="rec-ic">✦</span><div><b>Campaign recommendations</b><div className="muted">Your campaign has room to improve.</div></div><Icon name="caret" size={14} /></div>
+                <div className="rec-bar"><span className="rec-ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 11.5 8 8l-0.5-3.5 4.5 -.5" /><circle cx="3.6" cy="11.8" r="1.3" fill="currentColor" /><circle cx="12.4" cy="4" r="1.3" fill="currentColor" /></svg></span><div><b>Campaign recommendations</b><div className="muted">Your campaign has room to improve.</div></div><Icon name="caret" size={14} /></div>
                 <div className="pv-card">
                 <div className="pv-top">
                   <Switch on={gb('previewOn', true)} onChange={(v) => ss('previewOn', v)} />
@@ -843,7 +843,8 @@ function AdForm({ draft, set, g, gb, ga, ss, mergeSettings, fileRef, carouselRef
                     <div>URL parameters have been moved to <b>Tracking</b> so you can manage them in one place.
                       <button type="button" className="link-btn" onClick={() => document.getElementById('editor-tracking')?.scrollIntoView({ behavior: 'smooth' })}>Go to Tracking</button></div>
                   </div>
-                  <Field label="Display link"><div className="dl-wrap"><Txt value={g('displayLink', '')} placeholder="Enter the link to show on your ad" onChange={(v) => ss('displayLink', v.slice(0, 250))} /><span className="dl-cnt">{g('displayLink', '').length}/250</span></div></Field>
+                  <label className="dl-check"><input type="checkbox" checked={gb('useDisplayLink', !!g('displayLink', ''))} onChange={(e) => ss('useDisplayLink', e.target.checked)} /> Use a display link</label>
+                  {gb('useDisplayLink', !!g('displayLink', '')) && <Field label="Display link"><div className="dl-wrap"><Txt value={g('displayLink', '')} placeholder="Enter the link to show on your ad" onChange={(v) => ss('displayLink', v.slice(0, 250))} /><span className="dl-cnt">{g('displayLink', '').length}/250</span></div></Field>}
                 </div>
               )}
               {on && name === 'Instant Experience' && <div className="dest-body"><Field label="Instant Experience ID"><Txt value={g('instantExperience', '')} onChange={(v) => ss('instantExperience', v)} placeholder="Enter Instant Experience ID" /></Field></div>}
@@ -894,7 +895,7 @@ function AdForm({ draft, set, g, gb, ga, ss, mergeSettings, fileRef, carouselRef
         <Field label={<span className="lbl-info"><b>Headline</b> <InfoTip>Add up to 5 short headlines to let people know what your ad is about. Each headline can have a maximum of 255 characters. Headlines won't appear in all placements.</InfoTip></span>}><Txt value={g('headline', '')} onChange={(v) => ss('headline', v)} placeholder="Write a short headline" /></Field>
         <Field label={<span className="lbl-info"><b>Description</b> <InfoTip>The description will show in your ad if it's likely to resonate with the person seeing it. It will only appear in some placements, and its position will vary.</InfoTip></span>}><Txt value={g('description', '')} onChange={(v) => ss('description', v)} placeholder="Include additional details" /></Field>
         <div className="ac-row"><div><b>Optimize text per person</b><small>Enabled</small></div></div>
-        <Field label={<span className="lbl-info"><b>Call to action</b> <InfoTip link="About calls to action">Add a button or link telling people to take action. Go to Advanced Preview to see it in different placements.</InfoTip></span>}><Sel value={g('cta', 'Learn more')} onChange={(v) => ss('cta', v)} options={['Learn more', 'Download', 'Shop now', 'Sign up', 'Install now', 'Play game', 'Contact us', 'Book now']} /></Field>
+        <Field label={<span className="lbl-info"><b>Call to action</b> <InfoTip link="About calls to action">Add a button or link telling people to take action. Go to Advanced Preview to see it in different placements.</InfoTip></span>}><Sel value={g('cta', 'Download')} onChange={(v) => ss('cta', v)} options={['Learn more', 'Download', 'Shop now', 'Sign up', 'Install now', 'Play game', 'Contact us', 'Book now']} /></Field>
         <Note kind="warn">"See details" is the default call to action text for some placements.</Note>
         {g('format', 'single') === 'carousel' && <div className="ec-carousel">
           <div className="ec-btns">
