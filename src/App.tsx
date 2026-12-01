@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { SelectionProvider } from './selection';
 import { RangeProvider } from './dates';
@@ -17,26 +16,11 @@ function LegacyEditorRedirect() {
   return <Navigate to={editorPath(level, id, account.accountId)} replace />;
 }
 
-function PageLoading() {
-  const [show, setShow] = useState(true);
-  useEffect(() => {
-    const t = window.setTimeout(() => setShow(false), 1600);
-    return () => window.clearTimeout(t);
-  }, []);
-  if (!show) return null;
-  return (
-    <div className="page-loading" role="status" aria-live="polite">
-      <div className="page-loading-box"><b>Loading...</b><span className="page-spinner" /></div>
-    </div>
-  );
-}
-
 export default function App() {
   return (
     <AccountProvider>
     <RangeProvider>
     <SelectionProvider>
-      <PageLoading />
       <Layout>
         <Routes>
           <Route path="/" element={<Navigate to="/campaigns" replace />} />

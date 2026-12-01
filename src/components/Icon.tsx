@@ -3,14 +3,46 @@ import { ICONS } from './fbIcons';
 export default function Icon({ name, size = 16 }: { name: string; size?: number }) {
   if (name === 'tabAdset') {
     return (
-      <svg className="svg" width={size} height={size} viewBox="0 0 48 48" aria-hidden>
-        <g fill="none" stroke="currentColor" strokeWidth="4">
-          <rect x="5.5" y="5.5" width="14" height="14" rx="3" />
-          <rect x="28.5" y="5.5" width="14" height="14" rx="3" />
-          <rect x="5.5" y="28.5" width="14" height="14" rx="3" />
-          <rect x="28.5" y="28.5" width="14" height="14" rx="3" />
+      <svg className="svg" width={size} height={size} viewBox="0 0 20 20" aria-hidden>
+        <g fill="none" stroke="currentColor" strokeWidth="1.8">
+          <rect x="2" y="2" width="6.5" height="6.5" rx="1.5" />
+          <rect x="11.5" y="2" width="6.5" height="6.5" rx="1.5" />
+          <rect x="2" y="11.5" width="6.5" height="6.5" rx="1.5" />
+          <rect x="11.5" y="11.5" width="6.5" height="6.5" rx="1.5" />
         </g>
-        <g fill="currentColor"><rect x="9.5" y="9.5" width="6" height="6" rx="1.5" /><rect x="33.5" y="33.5" width="6" height="6" rx="1.5" /></g>
+        <circle cx="5.25" cy="5.25" r="1.2" fill="currentColor" />
+        <circle cx="14.75" cy="14.75" r="1.2" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (name === 'filter') {
+    return (
+      <svg className="svg" width={size} height={size} viewBox="0 0 16 16" aria-hidden>
+        <path d="M1.5 2.25h13l-5.1 5.3v4.4l-2.8 1.8v-6.2z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (name === 'searchFilter') {
+    return (
+      <svg className="svg" width={size} height={size} viewBox="0 0 20 20" aria-hidden>
+        <circle cx="8.6" cy="8.6" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="m12.8 12.8 4 4M14.4 3.2v4.2M12.3 5.3h4.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (name === 'chartSquare') {
+    return (
+      <svg className="svg" width={size} height={size} viewBox="0 0 16 16" aria-hidden>
+        <rect x="1.5" y="1.5" width="13" height="13" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="m3.5 10.5 2.4-2.4 2.2 1.7 3.8-4.3m-2 0h2v2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (name === 'refresh') {
+    return (
+      <svg className="svg" width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden>
+        <path d="M16.5 7A7 7 0 0 0 4.4 5.1L2.5 7m0-4.5V7H7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M3.5 13A7 7 0 0 0 15.6 14.9L17.5 13m0 4.5V13H13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }

@@ -32,7 +32,12 @@ const isAdTemplate = (value: unknown): value is AdTemplate => {
 };
 
 type Level = 'campaigns' | 'adsets' | 'ads';
-type Doc = { id: string; name: string; status: string; settings?: Settings; [k: string]: any };
+type Doc = { id: string; name: string; status: string; settings?: Settings; published?: boolean; [k: string]: any };
+const isDoc = (value: unknown): value is Doc => {
+  if (!value || typeof value !== 'object') return false;
+  const doc = value as Record<string, unknown>;
+  return typeof doc.id === 'string' && typeof doc.name === 'string' && typeof doc.status === 'string';
+};
 interface Tree {
   campaign: { id: string; name: string; status: string };
   adsets: { id: string; name: string; status: string; campaignId: string }[];
@@ -51,10 +56,11 @@ export default function EditorPage() {
   const routeLevel = editorLevelFromPath(routeLocation.pathname);
   const level = routeLevel ?? 'campaigns';
   const id = editorIdFromSearch(level, routeLocation.search);
+  const routeDoc = isDoc(routeLocation.state?.initialDoc) ? routeLocation.state.initialDoc : null;
   const nav = useNavigate();
   const { account } = useAccount();
-  const [doc, setDoc] = useState<Doc | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [doc, setDoc] = useState<Doc | null>(() => routeDoc?.id === id ? routeDoc : null);
+  const [draft, setDraft] = useState<Draft | null>(() => routeDoc?.id === id ? toDraft(routeDoc) : null);
   const [tree, setTree] = useState<Tree | null>(null);
   const [tab, setTab] = useState<'edit' | 'review'>('edit');
   const [panel, setPanel] = useState(true);
@@ -64,7 +70,6 @@ export default function EditorPage() {
   const [busy, setBusy] = useState(false);
   const [adv, setAdv] = useState(false);
   const [previewTab, setPreviewTab] = useState<'ad' | 'destination'>('ad');
-  const previewReady = useShortLoad(String(id), 1500);
   const profilesList = useProfiles();
   const [previewPlacement, setPreviewPlacement] = useState(3);
   const [defs, setDefs] = useState(false);
@@ -78,21 +83,50 @@ export default function EditorPage() {
   const [templateName, setTemplateName] = useState('');
   const [templates, setTemplates] = useState<AdTemplate[]>([]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (initial?: Doc | null) => {
     if (!id) {
       setNotFound(true);
       return;
     }
-    const r = await fetch(`/api/${level}/${id}`);
-    if (!r.ok) return setNotFound(true);
-    const d: Doc = await r.json();
-    setDoc(d);
-    setDraft(toDraft(d));
-    const t = await fetch(`/api/tree/${level === 'campaigns' ? d.id : d.campaignId}`);
-    if (t.ok) setTree(await t.json());
+    try {
+      let d: Doc;
+      if (initial?.id === id) {
+        d = initial;
+      } else {
+        const r = await fetch(`/api/${level}/${id}`);
+        if (r.status === 404) {
+          setNotFound(true);
+          return;
+        }
+        if (!r.ok) throw new Error(`Failed to load ${labels[level].toLowerCase()} (HTTP ${r.status})`);
+        d = await r.json();
+      }
+      setDoc(d);
+      setDraft(toDraft(d));
+      setNotFound(false);
+      const treeUrl = `/api/tree/${level === 'campaigns' ? d.id : d.campaignId}`;
+      void fetch(treeUrl)
+        .then(async (response) => {
+          if (!response.ok) throw new Error(`Failed to load editor navigation (HTTP ${response.status})`);
+          setTree(await response.json());
+        })
+        .catch((error: unknown) => setErr(error instanceof Error ? error.message : 'Failed to load editor navigation'));
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : `Failed to load ${labels[level].toLowerCase()}`);
+    }
   }, [level, id]);
 
-  useEffect(() => { setDoc(null); setDraft(null); setNotFound(false); setTab('edit'); setErr(''); setSaved(false); load(); }, [load]);
+  useEffect(() => {
+    const initial = routeDoc?.id === id ? routeDoc : null;
+    setDoc(initial);
+    setDraft(initial ? toDraft(initial) : null);
+    setTree(null);
+    setNotFound(false);
+    setTab('edit');
+    setErr('');
+    setSaved(false);
+    void load(initial);
+  }, [load, routeDoc, id]);
 
   const dirty = !!doc && !!draft && JSON.stringify(draft) !== JSON.stringify(toDraft(doc));
   useEffect(() => {
@@ -104,7 +138,7 @@ export default function EditorPage() {
 
   if (!routeLevel) return <div className="editor-empty">Invalid editor URL. <a className="lnk" onClick={() => nav('/campaigns')}>Back to Ads Manager</a></div>;
   if (notFound) return <div className="editor-empty">This {labels[level].toLowerCase()} no longer exists. <a className="lnk" onClick={() => nav('/' + level)}>Back to Ads Manager</a></div>;
-  if (!doc || !draft) return <div className="editor-empty">Loading…</div>;
+  if (!doc || !draft) return <div className="editor-loading" role="status" aria-label="Loading editor"><span className="editor-loader" /></div>;
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((current) => current ? { ...current, [k]: v } : current);
   const s = draft.s;
@@ -125,7 +159,7 @@ export default function EditorPage() {
     setBusy(true);
     try {
       const body: Record<string, unknown> = { name: draft.name.trim(), status: draft.status, settings: s };
-      if (level === 'ads') Object.assign(body, { imageUrl: draft.imageUrl, creativeId: draft.creativeId ?? '' });
+      if (level === 'ads') Object.assign(body, { imageUrl: draft.imageUrl, creativeId: draft.creativeId ?? '', published: true });
       if (level !== 'ads') Object.assign(body, { budget: Number(draft.budget) || 0, budgetType: draft.budgetType });
       if (level === 'campaigns') body.objective = draft.objective;
       if (level === 'adsets') body.audience = draft.audience;
@@ -370,7 +404,7 @@ export default function EditorPage() {
                 </Card>
                 {level === 'campaigns' && <CampaignForm {...{ draft, set, g, gb, ss }} />}
                 {level === 'adsets' && <AdSetForm {...{ draft, set, g, gb, ga, ss, symbol: account.symbol }} />}
-                {level === 'ads' && <AdForm {...{ draft, set, g, gb, ga, ss, mergeSettings, fileRef, carouselRef, setAdv, upload }} />}
+                {level === 'ads' && <AdForm {...{ draft, set, g, gb, ga, ss, mergeSettings, fileRef, carouselRef, setAdv, upload }} published={doc.published === true || doc.status !== 'PAUSED'} />}
               </>
             )}
             {err && <div className="error">{err}</div>}
@@ -432,7 +466,6 @@ export default function EditorPage() {
                     ) : (
                       <>
                         <div className="pv-scroll">
-                        {!previewReady ? <div className="pv-loading"><span className="page-spinner" role="status" aria-label="Loading preview" /></div> : (
                         <div className="pv-grid pv-grid-target">
                           {previewSections.filter((item) => ga('previewPlacements', defaultPreviewNames).includes(item.name))
                             .filter((item) => previewPlacement === 3 || (previewPlacement === 0 && item.group === 'feeds') || (previewPlacement === 1 && item.name === 'Instagram feed') || (previewPlacement === 2 && item.group === 'stories'))
@@ -443,7 +476,6 @@ export default function EditorPage() {
                             </div>
                           ))}
                         </div>
-                        )}
                         </div>
                         <p className="pv-footnote">Ad rendering and interaction may vary based on device, format and other factors. <Icon name="info" size={12} /></p>
                       </>
@@ -742,18 +774,7 @@ function AdSetAside({ name, status, placements, campaign }: { name: string; stat
 
 const InfoDot = () => <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#080809" /><rect x="5.2" y="5" width="1.6" height="4" rx=".6" fill="#fff" /><circle cx="6" cy="3.2" r=".95" fill="#fff" /></svg>;
 
-function useShortLoad(key: string, ms: number) {
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    setDone(false);
-    const t = window.setTimeout(() => setDone(true), ms);
-    return () => window.clearTimeout(t);
-  }, [key, ms]);
-  return done;
-}
-
-function AdForm({ draft, set, g, gb, ga, ss, mergeSettings, fileRef, carouselRef, setAdv, upload }: FP & { mergeSettings: (values: Settings) => void; ga: (k: string, d: string[]) => string[]; fileRef: React.RefObject<HTMLInputElement>; carouselRef: React.RefObject<HTMLInputElement>; setAdv: (v: boolean) => void; upload: (e: React.ChangeEvent<HTMLInputElement>, target: 'image' | 'carousel') => void }) {
-  const identityReady = useShortLoad(useLocation().search, 900);
+function AdForm({ draft, set, g, gb, ga, ss, mergeSettings, fileRef, carouselRef, setAdv, upload, published }: FP & { mergeSettings: (values: Settings) => void; ga: (k: string, d: string[]) => string[]; fileRef: React.RefObject<HTMLInputElement>; carouselRef: React.RefObject<HTMLInputElement>; setAdv: (v: boolean) => void; upload: (e: React.ChangeEvent<HTMLInputElement>, target: 'image' | 'carousel') => void; published: boolean }) {
   const profiles = useProfiles();
   const pageIcon = profiles.find((p) => p.name === g('page', 'Gate of Olympus'))?.icon || g('pageProfileIcon', g('adIcon', ''));
   const [connectOpen, setConnectOpen] = useState(false);
@@ -773,14 +794,13 @@ function AdForm({ draft, set, g, gb, ga, ss, mergeSettings, fileRef, carouselRef
       </Card>
       <Card title={<><span className="card-ok inline">✓</span> Identity</>}>
         <p className="muted dark">The profiles that will be used in your ad.</p>
-        {!identityReady ? <span className="page-spinner small" role="status" aria-label="Loading" /> : <>
         <div className="efld">
           <span className="el lbl-info">* Facebook Page <InfoDot /></span>
           <div className="identity-picker pg-picker">
             <span className="identity-avatar" aria-hidden="true">
               {pageIcon ? <Media src={pageIcon} /> : (g('page', 'Gate of Olympus')[0] || 'P')}
             </span>
-            <Sel value={g('page', 'Gate of Olympus')} onChange={(v) => ss('page', v)} options={profiles.length ? profiles.map((p) => p.name) : ['Gate of Olympus']} />
+            <Sel value={g('page', 'Gate of Olympus')} onChange={(v) => ss('page', v)} options={profiles.length ? profiles.map((p) => p.name) : ['Gate of Olympus']} disabled={published} />
           </div>
         </div>
         <Note>Any messages started from your ad will go to {g('page', 'Gate of Olympus')}.</Note>
@@ -795,7 +815,6 @@ function AdForm({ draft, set, g, gb, ga, ss, mergeSettings, fileRef, carouselRef
             <button type="button" className="ghost connect-profile" onClick={() => { setConnectName(connectedProfile); setConnectOpen(true); }}>Connect profile</button>
           </div>
         </div>
-        </>}
       </Card>
       <Card title={<><span className="card-ok inline">✓</span> Ad setup</>}>
         <Field label="Create ad"><Sel value={g('createAd', 'Create new ad')} onChange={(v) => ss('createAd', v)} options={['Create new ad', 'Use existing post']} /></Field>

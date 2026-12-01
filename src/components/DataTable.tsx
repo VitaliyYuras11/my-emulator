@@ -50,8 +50,45 @@ const noteText = ['In some cases, this metric may be ', 'estimated', ' and ', 'r
 
 export default function DataTable<T>({ rows, columns: baseColumns, rowId, selected, onSelect, pageSize = 20, loading, footerLabel, storageKey }: Props<T>) {
   const orderKey = storageKey ? `colOrder:${storageKey}` : '';
+  const widthKey = storageKey ? `colWidths:${storageKey}` : '';
   const [order, setOrder] = useState<string[]>(() => { try { return orderKey ? JSON.parse(localStorage.getItem(orderKey) ?? '[]') : []; } catch { return []; } });
+  const [widths, setWidths] = useState<Record<string, number>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(widthKey) ?? '{}') as Record<string, unknown>;
+      return Object.fromEntries(Object.entries(saved).filter(([, width]) => typeof width === 'number' && Number.isFinite(width) && width >= 60 && width <= 800)) as Record<string, number>;
+    } catch { return {}; }
+  });
+  const [resizing, setResizing] = useState<string | null>(null);
+  const [resizeGuideX, setResizeGuideX] = useState<number | null>(null);
+  const resizeStart = useRef<{ key: string; x: number; width: number } | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ from: string; over: string } | null>(null);
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      const start = resizeStart.current;
+      if (!start) return;
+      setWidths((current) => ({ ...current, [start.key]: Math.max(60, Math.min(800, start.width + event.clientX - start.x)) }));
+      const scroll = tableScrollRef.current;
+      if (scroll) setResizeGuideX(event.clientX - scroll.getBoundingClientRect().left + scroll.scrollLeft);
+    };
+    const end = () => {
+      if (!resizeStart.current) return;
+      resizeStart.current = null;
+      setResizing(null);
+      setResizeGuideX(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  }, []);
+  useEffect(() => {
+    if (widthKey) localStorage.setItem(widthKey, JSON.stringify(widths));
+  }, [widthKey, widths]);
   useEffect(() => {
     if (!orderKey) return;
     const sync = () => { try { setOrder(JSON.parse(localStorage.getItem(orderKey) ?? '[]')); } catch { setOrder([]); } };
@@ -75,7 +112,9 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
     if (orderKey) { localStorage.setItem(orderKey, JSON.stringify(keys)); window.dispatchEvent(new Event('colorder')); }
     setDrag(null);
   };
-  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(() =>
+    baseColumns.some((column) => column.key === 'delivery') ? { key: 'delivery', dir: -1 } : null,
+  );
   const [tip, setTip] = useState<{ key: string; title: string; left: number; top: number; bottom: number; short: boolean } | null>(null);
   const tipTimer = useRef<number>();
   const showTip = (key: string, title: string, el: HTMLElement) => {
@@ -140,8 +179,12 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
           </div>
         </>
       )}
-      <div className="table-scroll">
+      <div className="table-scroll" ref={tableScrollRef}>
         <table className="grid">
+          <colgroup>
+            {selectable && <col style={{ width: 42 }} />}
+            {columns.map((c) => <col key={c.key} style={{ width: widths[c.key] ?? c.width ?? 120 }} />)}
+          </colgroup>
           <thead>
             <tr>
               {selectable && (
@@ -150,8 +193,14 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
               {columns.map((c) => (
                 <th
                   key={c.key}
-                  style={{ minWidth: c.width }}
-                  className={(c.align === 'right' ? 'r' : '') + (drag?.over === c.key && drag.from !== c.key ? ' drop' : '') + (drag?.from === c.key ? ' dragging' : '')}
+                  style={{ width: widths[c.key] ?? c.width }}
+                  className={[
+                    c.align === 'right' ? 'r' : '',
+                    drag?.over === c.key && drag.from !== c.key ? 'drop' : '',
+                    drag?.from === c.key ? 'dragging' : '',
+                    sort?.key === c.key ? 'sort-active' : '',
+                  ].filter(Boolean).join(' ')}
+                  aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
                   draggable={!pinned(c.key)}
                   onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.key); setDrag({ from: c.key, over: c.key }); setTip(null); }}
                   onDragOver={(e) => { if (drag && !pinned(c.key)) { e.preventDefault(); if (drag.over !== c.key) setDrag({ ...drag, over: c.key }); } }}
@@ -159,13 +208,43 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
                   onDragEnd={() => setDrag(null)}
                   onMouseEnter={metricHelp[c.key] ? (e) => showTip(c.key, c.title, e.currentTarget) : undefined}
                   onMouseLeave={hideTip}
-                  onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: (s.dir * -1) as 1 | -1 } : { key: c.key, dir: 1 }))}
+                  onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: (s.dir * -1) as 1 | -1 } : { key: c.key, dir: -1 }))}
                 >
                   <span className="th-in">
                     <span>{c.title}</span>
-                    <span className="sort"><Icon name="sort" size={16} /></span>
+                    <span className="sort">
+                      {sort?.key === c.key
+                        ? <svg className="svg sort-arrow" width="12" height="12" viewBox="0 0 16 16" aria-hidden><path d={sort.dir === 1 ? 'M8 13V3m0 0L4.5 6.5M8 3l3.5 3.5' : 'M8 3v10m0 0 3.5-3.5M8 13 4.5 9.5'} /></svg>
+                        : <Icon name="sort" size={16} />}
+                    </span>
                     <span className="caret"><Icon name="caret" size={14} /></span>
                   </span>
+                  <span
+                    className={'col-resizer' + (resizing === c.key ? ' active' : '')}
+                    role="separator"
+                    aria-label={`Resize ${c.title} column`}
+                    aria-orientation="vertical"
+                    tabIndex={0}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const th = e.currentTarget.parentElement;
+                      if (!th) return;
+                      resizeStart.current = { key: c.key, x: e.clientX, width: widths[c.key] ?? th.getBoundingClientRect().width };
+                      const scroll = tableScrollRef.current;
+                      if (scroll) setResizeGuideX(th.getBoundingClientRect().right - scroll.getBoundingClientRect().left + scroll.scrollLeft);
+                      setResizing(c.key);
+                      setTip(null);
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                      e.preventDefault();
+                      const current = widths[c.key] ?? e.currentTarget.parentElement?.getBoundingClientRect().width ?? c.width ?? 120;
+                      const next = Math.max(60, Math.min(800, current + (e.key === 'ArrowRight' ? 16 : -16)));
+                      setWidths((value) => ({ ...value, [c.key]: next }));
+                    }}
+                  />
                 </th>
               ))}
             </tr>
@@ -216,15 +295,16 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
             <tfoot>
               <tr>
                 {selectable && <td />}
-                {columns.map((c, i) => (
+                {columns.map((c) => (
                   <td key={c.key} className={c.align === 'right' ? 'r' : ''}>
-                    {c.total ? <div>{c.total(sorted)}<div className="sub">{c.sub}</div></div> : i === 0 ? `Results from ${sorted.length} ${footerLabel ?? 'rows'} ⓘ` : ''}
+                    {c.total ? <div>{c.total(sorted)}<div className="sub">{c.sub}</div></div> : c.key === 'name' ? <>Results from {sorted.length} {footerLabel ?? 'rows'} <svg className="summary-info" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6" fill="#080809" /><rect x="5.2" y="5" width="1.6" height="4" rx=".6" fill="#fff" /><circle cx="6" cy="3.2" r=".95" fill="#fff" /></svg></> : ''}
                   </td>
                 ))}
               </tr>
             </tfoot>
           )}
         </table>
+        {resizeGuideX !== null && <span className="column-resize-guide" style={{ left: resizeGuideX }} aria-hidden="true" />}
       </div>
       {pages > 1 && (
         <div className="pager">

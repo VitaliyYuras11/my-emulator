@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Icon from './Icon';
+import MetaAiIcon from './MetaAiIcon';
 import ProfilesSettings from './ProfilesSettings';
 
 const flyout = [
@@ -26,8 +27,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className={'app' + (editor ? ' editor-layout' : '')}>
       <nav className="rail-left">
-        <img className="meta" src="/meta.svg" alt="Meta" width={28} height={28} onClick={() => setOpen(!open)} />
-        <button className="bell" title="Notifications"><Icon name="bell" size={24} /><span className="notif">29</span></button>
+        <img className="meta" src="/meta.svg" alt="Meta" width={24} height={24} onClick={() => setOpen(!open)} />
+        <button className="bell" title="Notifications"><Icon name="bell" size={20} /><span className="notif">29</span></button>
         <hr />
         {flyout.map((f) => (
           <button
@@ -36,13 +37,13 @@ export default function Layout({ children }: { children: ReactNode }) {
             className={'rail-btn' + (f.to === pathname ? ' active' : '')}
             onClick={() => f.to && nav(f.to)}
           >
-            <Icon name={f.icon} size={24} />
+            <Icon name={f.icon} size={20} />
           </button>
         ))}
         <div className="spacer" />
         <hr />
         {bottom.map((i) => (
-          <button key={i} className="rail-btn sm" title={i === 'gear' ? 'Settings' : undefined} onClick={() => { if (i === 'gear') setSettings(true); }}><Icon name={i} size={20} /></button>
+          <button key={i} className="rail-btn sm" title={i === 'gear' ? 'Settings' : undefined} onClick={() => { if (i === 'gear') setSettings(true); }}><Icon name={i} size={18} /></button>
         ))}
       </nav>
 
@@ -87,6 +88,11 @@ export default function Layout({ children }: { children: ReactNode }) {
         <main className="content">{children}</main>
       </div>
 
+      {!editor && (
+        <button type="button" className="meta-ai-fab" title="Meta AI" aria-label="Meta AI">
+          <MetaAiIcon size={26} />
+        </button>
+      )}
       {!editor && (
       <nav className="rail-right">
         <NavLink to="/campaigns" title="Ads Manager" className={() => 'rr-btn'}><Icon name="chart" size={20} /></NavLink>

@@ -26,8 +26,8 @@ export const Txt = ({ value, onChange, placeholder, type = 'text', suffix }: { v
   </div>
 );
 
-export const Sel = ({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: string[] }) => (
-  <select className="esel" value={value} onChange={(e) => onChange(e.target.value)}>
+export const Sel = ({ value, onChange, options, disabled = false }: { value: string; onChange: (v: string) => void; options: string[]; disabled?: boolean }) => (
+  <select className="esel" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
     {!options.includes(value) && <option value={value}>{value}</option>}
     {options.map((o) => <option key={o}>{o}</option>)}
   </select>

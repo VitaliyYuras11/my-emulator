@@ -5,6 +5,7 @@ import type { Ad, AdSet, Campaign, Metrics, Status } from '../../shared/types';
 import DataTable, { type Column } from '../components/DataTable';
 import Icon from '../components/Icon';
 import PIcon from '../components/PreviewIcons';
+import MetaAiIcon from '../components/MetaAiIcon';
 import CreateModal from '../components/CreateModal';
 import { money, num, refresh, send, useFetch } from '../api';
 import DateRange from '../components/DateRange';
@@ -171,7 +172,7 @@ function campaignCols<T extends Metrics & { id: string; status: Status; name: st
       ),
     },
     {
-      key: 'delivery', title: 'Delivery ↓', width: 110, value: (r) => r.status,
+      key: 'delivery', title: 'Delivery', width: 110, value: (r) => r.status,
       render: (r) => <span className="deliv"><i className={'dot ' + (r.status === 'ACTIVE' ? 'g' : '')} />{r.status === 'ACTIVE' ? 'Active' : r.status === 'IN_REVIEW' ? 'In review' : r.status === 'REJECTED' ? 'Rejected' : 'Off'}</span>,
     },
     { key: 'actions', title: 'Actions', width: 90, value: () => '', render: () => '—' },
@@ -316,9 +317,11 @@ export default function ManagerPage({ level }: { level: Level }) {
 
   const nc = sel.campaigns.length;
   const ns = sel.adsets.length;
+  const campaignCountLabel = (n: number) => `${n} ${n === 1 ? 'campaign' : 'campaigns'}`;
+  const adSetCountLabel = (n: number) => `${n} ${n === 1 ? 'ad set' : 'ad sets'}`;
   const tabLabel = (l: Level) => {
-    if (l === 'adsets') return 'Ad sets';
-    if (l === 'ads') return 'Ads';
+    if (l === 'adsets') return nc > 0 ? `Ad sets for ${campaignCountLabel(nc)}` : 'Ad sets';
+    if (l === 'ads') return ns > 0 ? `Ads for ${adSetCountLabel(ns)}` : nc > 0 ? `Ads for ${campaignCountLabel(nc)}` : 'Ads';
     return 'Campaigns';
   };
   const selCount = (l: Level) => (l === 'campaigns' ? nc : l === 'adsets' ? ns : adsSel.length);
@@ -339,9 +342,9 @@ export default function ManagerPage({ level }: { level: Level }) {
     ? 'Updating…'
     : refreshError
       ? 'Update failed'
-    : Date.now() - lastUpdated < 60_000
-      ? 'Updated just now'
-      : `Updated ${Math.floor((Date.now() - lastUpdated) / 60_000)} min ago`;
+      : Date.now() - lastUpdated < 60_000
+        ? 'Updated just now'
+        : `Updated ${Math.floor((Date.now() - lastUpdated) / 60_000)} min ago`;
   const selRows = data.filter((r) => selected.includes(r.id));
 
   const duplicate = async () => {
@@ -365,7 +368,7 @@ export default function ManagerPage({ level }: { level: Level }) {
       adSetId: level === 'adsets' ? r.id : r.adSetId,
       adId: level === 'ads' ? r.id : undefined,
     };
-    nav(editorPath(level, r.id, account.accountId, selection));
+    nav(editorPath(level, r.id, account.accountId, selection), { state: { initialDoc: r } });
   };
   const saveView = ({ name, description, filters }: ViewDraft) => {
     const v: View = {
@@ -416,7 +419,6 @@ export default function ManagerPage({ level }: { level: Level }) {
         <h1>{names[level]}</h1>
         <div className="acctbox">
           <button className="acct" onClick={() => setAcctOpen(true)}>
-            <span className="bx">B</span>
             <span className="ic"><Icon name="account" size={16} /></span>
             <span className="acid">{account.name} ({account.accountId})</span>
             <Icon name="caret" size={14} />
@@ -429,7 +431,7 @@ export default function ManagerPage({ level }: { level: Level }) {
         <button className="tbtn dis wide">Review and publish</button>
         <button className="sq" title="More"><Icon name="dots" size={16} /></button>
         <div className="pfp" role="button" tabIndex={0} title="Change profile picture" aria-label="Change profile picture" style={topAvatar ? { backgroundImage: `url(${topAvatar})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} onClick={() => avatarInput.current?.click()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') avatarInput.current?.click(); }}>
-          <span className="pbadge">f</span>
+          <span className="pbadge"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 15V8.7h2.1l.3-2.4H9.6V4.8c0-.7.2-1.2 1.2-1.2h1.3V1.5c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.1-3.2 3.2v1.7H4.9v2.4H7V15z" fill="currentColor" /></svg></span>
           <input ref={avatarInput} type="file" hidden accept="image/*" onChange={pickAvatar} />
           {topAvatar && <button type="button" className="pfp-x" title="Reset picture" aria-label="Reset picture" onClick={(e) => { e.stopPropagation(); setTopAvatar(''); }}>✕</button>}
         </div>
@@ -444,18 +446,18 @@ export default function ManagerPage({ level }: { level: Level }) {
         {!more && <button className="vbtn plain" onClick={() => setMore(true)}><Icon name="plus" size={16} /> {hidden ? `${hidden} more` : 'See more'}</button>}
         <div className="spacer" />
         <button className="blue" onClick={() => setViewPanel(true)}>Create a view</button>
-        <button className="sq" title="Settings"><Icon name="sliders" size={20} /></button>
+        <button className="sq" title="Settings" aria-label="Settings"><Icon name="sliders" size={20} /></button>
       </div>
 
       <div className="searchbar">
-        <Icon name="search" size={20} />
+        <Icon name="searchFilter" size={20} />
         <input placeholder="Search to filter by: name, ID or metrics" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       <div className="levels">
         {(['campaigns', 'adsets', 'ads'] as Level[]).map((l) => (
           <div key={l} className={'level' + (level === l ? ' on' : '')} onClick={() => nav('/' + l)}>
-            <Icon name={l === 'campaigns' ? 'tabCampaign' : l === 'adsets' ? 'tabAdset' : 'tabAd'} size={24} />
+            <Icon name={l === 'campaigns' ? 'tabCampaign' : l === 'adsets' ? 'tabAdset' : 'tabAd'} size={16} />
             <span className="lt">{tabLabel(l)}</span>
             {selCount(l) > 0 && (
               <span className="chip" onClick={(e) => {
@@ -474,7 +476,7 @@ export default function ManagerPage({ level }: { level: Level }) {
       </div>
 
       <div className="actions">
-        <button className="create" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Create</button>
+        <button className={'create' + (hasSel ? ' has-selection' : '')} onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Create</button>
         <div className="split">
           <button className="tbtn" disabled={!hasSel} onClick={duplicate}><Icon name="duplicate" size={20} /> Duplicate</button>
           <button className="tbtn" disabled={!hasSel}><Icon name="caret" size={14} /></button>
@@ -483,13 +485,13 @@ export default function ManagerPage({ level }: { level: Level }) {
           <button className="tbtn" disabled={!hasSel} onClick={editFirst}><Icon name="pencil" size={20} /> Edit</button>
           <button className="tbtn" disabled={!hasSel}><Icon name="caret" size={14} /></button>
         </div>
-        <button className="tbtn sqb" disabled={!hasSel} onClick={remove}><Icon name="trash" size={20} /></button>
+        {level === 'ads' && hasSel && <button className="tbtn sqb" onClick={remove}><Icon name="trash" size={20} /></button>}
         <i className="vsep" />
-        <button className="tbtn"><Icon name="flaskSm" size={14} /> A/B test</button>
-        <button className="tbtn"><Icon name="preview" size={14} /> Preview</button>
+        <button className="tbtn"><MetaAiIcon /> Analysis</button>
+        <button className="tbtn"><Icon name="flask" size={14} /> A/B test</button>
         <button className="tbtn plain">More <Icon name="caret" size={14} /></button>
         <div className="spacer" />
-        <button className={'tbtn' + (showChart ? ' on' : '')} onClick={() => setShowChart(!showChart)}><Icon name="chart" size={20} /> Charts</button>
+        <button className="tbtn"><Icon name="filter" size={16} /> Filter <Icon name="caret" size={14} /></button>
         <div className="column-picker">
           <button className="tbtn" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}><Icon name="columns" size={20} /> Columns: {hiddenColumns.length ? 'Customized' : 'Copy of Performance'} <Icon name="caret" size={14} /></button>
           {columnsOpen && (
@@ -517,7 +519,7 @@ export default function ManagerPage({ level }: { level: Level }) {
           <button className="tbtn sqb"><Icon name="download" size={20} /></button>
           <button className="tbtn sqb"><Icon name="caret" size={14} /></button>
         </div>
-        <button className="tbtn sqb"><Icon name="sliders" size={20} /></button>
+        <button className={'tbtn sqb' + (showChart ? ' on' : '')} aria-label="Charts" title="Charts" onClick={() => setShowChart(!showChart)}><Icon name="chartSquare" size={20} /></button>
       </div>
 
       {showChart && (

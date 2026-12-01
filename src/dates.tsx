@@ -56,7 +56,7 @@ interface Ctx { range: Range; setPreset: (p: Preset) => void; setCustom: (from: 
 const C = createContext<Ctx>(null!);
 export const useRange = () => useContext(C);
 
-const KEY = 'ads-range';
+const KEY = 'ads-range-v2';
 
 export function RangeProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<{ preset: Preset; cFrom: string; cTo: string }>(() => {
@@ -64,7 +64,7 @@ export function RangeProvider({ children }: { children: ReactNode }) {
       const v = JSON.parse(localStorage.getItem(KEY) ?? '');
       if (presets.some((p) => p.id === v.preset)) return v;
     } catch { /* default */ }
-    return { preset: 'last30', cFrom: '', cTo: '' };
+    return { preset: 'today', cFrom: '', cTo: '' };
   });
   const save = (n: typeof s) => { setS(n); localStorage.setItem(KEY, JSON.stringify(n)); };
   const range = useMemo(() => compute(s.preset, s.cFrom, s.cTo), [s]);

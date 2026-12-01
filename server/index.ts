@@ -467,6 +467,7 @@ function pickFields(kind: Kind, b: Record<string, unknown>) {
   if (kind === 'ads' && typeof b.format === 'string') out.format = b.format;
   if (kind === 'ads' && typeof b.imageUrl === 'string' && (b.imageUrl === '' || /^\/uploads\/[\w.-]+$/.test(b.imageUrl))) out.imageUrl = b.imageUrl;
   if (kind === 'ads' && typeof b.creativeId === 'string' && (b.creativeId === '' || /^[\w-]{1,80}$/.test(b.creativeId))) out.creativeId = b.creativeId;
+  if (kind === 'ads' && b.published === true) out.published = true;
   if (b.settings !== undefined) out.settings = cleanSettings(b.settings);
   return out;
 }
