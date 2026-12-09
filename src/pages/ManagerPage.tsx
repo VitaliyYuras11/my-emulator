@@ -114,7 +114,7 @@ function metricCols<T extends Metrics>(): Column<T>[] {
 }
 
 function offOn<T extends { id: string; status: Status }>(kind: Kind): Column<T> {
-  return { key: 'status', title: 'Off / On', width: 70, value: (r) => r.status, render: (r) => <Toggle kind={kind} row={r} /> };
+  return { key: 'status', title: 'Off / On', width: 92, value: (r) => r.status, render: (r) => <Toggle kind={kind} row={r} /> };
 }
 
 type StatVals = Partial<Record<'spend' | 'impressions' | 'clicks' | 'reach' | 'leads' | 'registrations' | 'results', number>>;
@@ -175,9 +175,9 @@ function campaignCols<T extends Metrics & { id: string; status: Status; name: st
       key: 'delivery', title: 'Delivery', width: 110, value: (r) => r.status,
       render: (r) => <span className="deliv"><i className={'dot ' + (r.status === 'ACTIVE' ? 'g' : '')} />{r.status === 'ACTIVE' ? 'Active' : r.status === 'IN_REVIEW' ? 'In review' : r.status === 'REJECTED' ? 'Rejected' : 'Off'}</span>,
     },
-    { key: 'actions', title: 'Actions', width: 90, value: () => '', render: () => '—' },
+    { key: 'actions', title: 'Actions', width: 90, sortable: false, value: () => '', render: () => '—' },
     {
-      key: 'attr', title: 'Attribution setting', width: 130, value: () => '',
+      key: 'attr', title: 'Attribution setting', width: 130, sortable: false, value: () => '',
       render: (r) => (r.status === 'ACTIVE' || r.results ? <div>7-day click or ...<div className="sub">All conversions</div></div> : '—'),
     },
     {
@@ -437,99 +437,102 @@ export default function ManagerPage({ level }: { level: Level }) {
         </div>
       </div>
 
-      <div className="views">
-        {allViews.map((v, i) => (
-          <button key={v.label} className={'vbtn' + (view === i ? ' on' : '')} onClick={() => setView(i)}>
-            {v.dot && <i className="vdot" />}<Icon name={v.icon} size={20} />{v.label}
-          </button>
-        ))}
-        {!more && <button className="vbtn plain" onClick={() => setMore(true)}><Icon name="plus" size={16} /> {hidden ? `${hidden} more` : 'See more'}</button>}
-        <div className="spacer" />
-        <button className="blue" onClick={() => setViewPanel(true)}>Create a view</button>
-        <button className="sq" title="Settings" aria-label="Settings"><Icon name="sliders" size={20} /></button>
-      </div>
+      <div className="workspace-frame">
+        <div className="views">
+          {allViews.map((v, i) => (
+            <button key={v.label} className={'vbtn' + (view === i ? ' on' : '')} onClick={() => setView(i)}>
+              {v.dot && <i className="vdot" />}<Icon name={v.icon} size={20} />{v.label}
+            </button>
+          ))}
+          {!more && <button className="vbtn plain" onClick={() => setMore(true)}><Icon name="plus" size={16} /> {hidden ? `${hidden} more` : 'See more'}</button>}
+          <div className="spacer" />
+          <button className="blue" onClick={() => setViewPanel(true)}>Create a view</button>
+          <button className="sq" title="Settings" aria-label="Settings"><Icon name="sliders" size={20} /></button>
+        </div>
 
-      <div className="searchbar">
-        <Icon name="searchFilter" size={20} />
-        <input placeholder="Search to filter by: name, ID or metrics" value={search} onChange={(e) => setSearch(e.target.value)} />
-      </div>
+        <div className="searchbar">
+          <Icon name="searchFilter" size={20} />
+          <input placeholder="Search to filter by: name, ID or metrics" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
 
-      <div className="levels">
-        {(['campaigns', 'adsets', 'ads'] as Level[]).map((l) => (
-          <div key={l} className={'level' + (level === l ? ' on' : '')} onClick={() => nav('/' + l)}>
-            <Icon name={l === 'campaigns' ? 'tabCampaign' : l === 'adsets' ? 'tabAdset' : 'tabAd'} size={16} />
-            <span className="lt">{tabLabel(l)}</span>
-            {selCount(l) > 0 && (
-              <span className="chip" onClick={(e) => {
-                e.stopPropagation();
-                if (l === 'campaigns') sel.setCampaigns([]);
-                else if (l === 'adsets') sel.setAdsets([]);
-                else setAdsSel([]);
-              }}>
-                {selCount(l)} selected <b style={{fontSize:14,lineHeight:1}}>×</b>
-              </span>
+        <div className="levels">
+          {(['campaigns', 'adsets', 'ads'] as Level[]).map((l) => (
+            <div key={l} data-level={l} className={'level' + (level === l ? ' on' : '')} onClick={() => nav('/' + l)}>
+              <Icon name={l === 'campaigns' ? 'tabCampaign' : l === 'adsets' ? 'tabAdset' : 'tabAd'} size={16} />
+              <span className="lt">{tabLabel(l)}</span>
+              {selCount(l) > 0 && (
+                <span className="chip" onClick={(e) => {
+                  e.stopPropagation();
+                  if (l === 'campaigns') sel.setCampaigns([]);
+                  else if (l === 'adsets') sel.setAdsets([]);
+                  else setAdsSel([]);
+                }}>
+                  {selCount(l)} selected <b style={{fontSize:14,lineHeight:1}}>×</b>
+                </span>
+              )}
+            </div>
+          ))}
+          <div className="spacer" />
+          <DateRange />
+        </div>
+
+        <div className="actions">
+          <button className={'create' + (hasSel ? ' has-selection' : '')} onClick={() => setCreating(true)}><Icon name="plus" size={16} /><span>Create</span></button>
+          <div className="split">
+            <button className="tbtn" disabled={!hasSel} onClick={duplicate}><Icon name="duplicate" size={20} /> Duplicate</button>
+            <button className="tbtn" disabled={!hasSel}><Icon name="caret" size={14} /></button>
+          </div>
+          <div className="split">
+            <button className="tbtn" disabled={!hasSel} onClick={editFirst}><Icon name="pencil" size={20} /> Edit</button>
+            <button className="tbtn" disabled={!hasSel}><Icon name="caret" size={14} /></button>
+          </div>
+          {level === 'ads' && hasSel && <button className="tbtn sqb" onClick={remove}><Icon name="trash" size={20} /></button>}
+          <i className="vsep" />
+          <button className="tbtn"><MetaAiIcon /> Analysis</button>
+          <button className="tbtn"><Icon name="flask" size={14} /> A/B test</button>
+          <button className="tbtn plain">More <Icon name="caret" size={14} /></button>
+          <div className="spacer" />
+          <button className="tbtn"><Icon name="filter" size={16} /> Filter <Icon name="caret" size={14} /></button>
+          <div className="column-picker">
+            <button className="tbtn" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}><Icon name="columns" size={20} /> Columns: {hiddenColumns.length ? 'Customized' : 'Copy of Performance'} <Icon name="caret" size={14} /></button>
+            {columnsOpen && (
+              <div className="column-menu">
+                <div className="column-menu-head"><b>Customize columns</b><button aria-label="Close" onClick={() => setColumnsOpen(false)}>×</button></div>
+                <p>Select the metrics to show. Click a metric cell to edit; calculated metrics may require impressions or spend first.</p>
+                <button className="column-reset" onClick={() => { setHiddenColumns([]); localStorage.removeItem(`hiddenMetricColumns:${level}`); }}>Reset to default</button>
+                {['Performance', 'Budget'].map((group) => (
+                  <fieldset key={group}>
+                    <legend>{group}</legend>
+                    {orderedChoices.filter((choice) => choice.group === group).map((choice) => (
+                      <label key={choice.key} className={'col-item' + (dragKey === choice.key ? ' dragging' : '')} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', choice.key); setDragKey(choice.key); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); moveColumn(choice.key); }} onDragEnd={() => setDragKey('')}>
+                        <input type="checkbox" checked={!hiddenColumns.includes(choice.key)} onChange={() => toggleColumn(choice.key)} />
+                        {choice.label}
+                      </label>
+                    ))}
+                  </fieldset>
+                ))}
+              </div>
             )}
           </div>
-        ))}
-        <div className="spacer" />
-        <DateRange />
+          <button className="tbtn"><Icon name="breakdown" size={20} /> Breakdown <Icon name="caret" size={14} /></button>
+          <button className="tbtn"><Icon name="reports" size={20} /> <Icon name="caret" size={14} /></button>
+          <div className="split">
+            <button className="tbtn sqb"><Icon name="download" size={20} /></button>
+            <button className="tbtn sqb"><Icon name="caret" size={14} /></button>
+          </div>
+          <button className={'tbtn sqb' + (showChart ? ' on' : '')} aria-label="Charts" title="Charts" onClick={() => setShowChart(!showChart)}><Icon name="chartSquare" size={20} /></button>
+        </div>
+
+        {showChart && (
+          <StatsChart
+            url={`/api/stats/daily?${new URLSearchParams({ level, ids: selected.join(','), ...(range.from && { from: range.from }), ...(range.to && { to: range.to }) })}&${filterQs}`}
+          />
+        )}
+        {level === 'campaigns' && <Campaigns {...props} />}
+        {level === 'adsets' && <AdSets {...props} />}
+        {level === 'ads' && <Ads {...props} />}
       </div>
 
-      <div className="actions">
-        <button className={'create' + (hasSel ? ' has-selection' : '')} onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Create</button>
-        <div className="split">
-          <button className="tbtn" disabled={!hasSel} onClick={duplicate}><Icon name="duplicate" size={20} /> Duplicate</button>
-          <button className="tbtn" disabled={!hasSel}><Icon name="caret" size={14} /></button>
-        </div>
-        <div className="split">
-          <button className="tbtn" disabled={!hasSel} onClick={editFirst}><Icon name="pencil" size={20} /> Edit</button>
-          <button className="tbtn" disabled={!hasSel}><Icon name="caret" size={14} /></button>
-        </div>
-        {level === 'ads' && hasSel && <button className="tbtn sqb" onClick={remove}><Icon name="trash" size={20} /></button>}
-        <i className="vsep" />
-        <button className="tbtn"><MetaAiIcon /> Analysis</button>
-        <button className="tbtn"><Icon name="flask" size={14} /> A/B test</button>
-        <button className="tbtn plain">More <Icon name="caret" size={14} /></button>
-        <div className="spacer" />
-        <button className="tbtn"><Icon name="filter" size={16} /> Filter <Icon name="caret" size={14} /></button>
-        <div className="column-picker">
-          <button className="tbtn" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}><Icon name="columns" size={20} /> Columns: {hiddenColumns.length ? 'Customized' : 'Copy of Performance'} <Icon name="caret" size={14} /></button>
-          {columnsOpen && (
-            <div className="column-menu">
-              <div className="column-menu-head"><b>Customize columns</b><button aria-label="Close" onClick={() => setColumnsOpen(false)}>×</button></div>
-              <p>Select the metrics to show. Click a metric cell to edit; calculated metrics may require impressions or spend first.</p>
-              <button className="column-reset" onClick={() => { setHiddenColumns([]); localStorage.removeItem(`hiddenMetricColumns:${level}`); }}>Reset to default</button>
-              {['Performance', 'Budget'].map((group) => (
-                <fieldset key={group}>
-                  <legend>{group}</legend>
-                  {orderedChoices.filter((choice) => choice.group === group).map((choice) => (
-                    <label key={choice.key} className={'col-item' + (dragKey === choice.key ? ' dragging' : '')} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', choice.key); setDragKey(choice.key); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); moveColumn(choice.key); }} onDragEnd={() => setDragKey('')}>
-                      <input type="checkbox" checked={!hiddenColumns.includes(choice.key)} onChange={() => toggleColumn(choice.key)} />
-                      {choice.label}
-                    </label>
-                  ))}
-                </fieldset>
-              ))}
-            </div>
-          )}
-        </div>
-        <button className="tbtn"><Icon name="breakdown" size={20} /> Breakdown <Icon name="caret" size={14} /></button>
-        <button className="tbtn"><Icon name="reports" size={20} /> <Icon name="caret" size={14} /></button>
-        <div className="split">
-          <button className="tbtn sqb"><Icon name="download" size={20} /></button>
-          <button className="tbtn sqb"><Icon name="caret" size={14} /></button>
-        </div>
-        <button className={'tbtn sqb' + (showChart ? ' on' : '')} aria-label="Charts" title="Charts" onClick={() => setShowChart(!showChart)}><Icon name="chartSquare" size={20} /></button>
-      </div>
-
-      {showChart && (
-        <StatsChart
-          url={`/api/stats/daily?${new URLSearchParams({ level, ids: selected.join(','), ...(range.from && { from: range.from }), ...(range.to && { to: range.to }) })}&${filterQs}`}
-        />
-      )}
-      {level === 'campaigns' && <Campaigns {...props} />}
-      {level === 'adsets' && <AdSets {...props} />}
-      {level === 'ads' && <Ads {...props} />}
       {creating && (
         <CreateModal
           onClose={() => setCreating(false)}

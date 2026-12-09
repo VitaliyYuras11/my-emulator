@@ -6,6 +6,7 @@ export interface Column<T> {
   title: string;
   width?: number;
   align?: 'left' | 'right';
+  sortable?: boolean;
   value: (row: T) => string | number;
   render?: (row: T) => ReactNode;
   total?: (rows: T[]) => ReactNode;
@@ -198,9 +199,9 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
                     c.align === 'right' ? 'r' : '',
                     drag?.over === c.key && drag.from !== c.key ? 'drop' : '',
                     drag?.from === c.key ? 'dragging' : '',
-                    sort?.key === c.key ? 'sort-active' : '',
+                    c.sortable !== false && sort?.key === c.key ? 'sort-active' : '',
                   ].filter(Boolean).join(' ')}
-                  aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
+                  aria-sort={c.sortable !== false && sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
                   draggable={!pinned(c.key)}
                   onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.key); setDrag({ from: c.key, over: c.key }); setTip(null); }}
                   onDragOver={(e) => { if (drag && !pinned(c.key)) { e.preventDefault(); if (drag.over !== c.key) setDrag({ ...drag, over: c.key }); } }}
@@ -208,15 +209,17 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
                   onDragEnd={() => setDrag(null)}
                   onMouseEnter={metricHelp[c.key] ? (e) => showTip(c.key, c.title, e.currentTarget) : undefined}
                   onMouseLeave={hideTip}
-                  onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: (s.dir * -1) as 1 | -1 } : { key: c.key, dir: -1 }))}
+                  onClick={c.sortable === false ? undefined : () => setSort((s) => (s?.key === c.key ? { key: c.key, dir: (s.dir * -1) as 1 | -1 } : { key: c.key, dir: 1 }))}
                 >
                   <span className="th-in">
                     <span>{c.title}</span>
-                    <span className="sort">
-                      {sort?.key === c.key
-                        ? <svg className="svg sort-arrow" width="12" height="12" viewBox="0 0 16 16" aria-hidden><path d={sort.dir === 1 ? 'M8 13V3m0 0L4.5 6.5M8 3l3.5 3.5' : 'M8 3v10m0 0 3.5-3.5M8 13 4.5 9.5'} /></svg>
-                        : <Icon name="sort" size={16} />}
-                    </span>
+                    {c.sortable !== false && (
+                      <span className="sort">
+                        {sort?.key === c.key
+                          ? <svg className="svg sort-arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d={sort.dir === 1 ? 'M8 13V3m0 0L4.5 6.5M8 3l3.5 3.5' : 'M8 3v10m0 0 3.5-3.5M8 13 4.5 9.5'} /></svg>
+                          : <Icon name="sort" size={16} />}
+                      </span>
+                    )}
                     <span className="caret"><Icon name="caret" size={14} /></span>
                   </span>
                   <span

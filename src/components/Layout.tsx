@@ -27,8 +27,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className={'app' + (editor ? ' editor-layout' : '')}>
       <nav className="rail-left">
-        <img className="meta" src="/meta.svg" alt="Meta" width={24} height={24} onClick={() => setOpen(!open)} />
-        <button className="bell" title="Notifications"><Icon name="bell" size={20} /><span className="notif">29</span></button>
+        <img className="meta" src="/meta.svg" alt="Meta" width={26} height={26} onClick={() => setOpen(!open)} />
+        <button className="bell" title="Notifications"><Icon name="bell" size={22} /><span className="notif">29</span></button>
         <hr />
         {flyout.map((f) => (
           <button
@@ -37,13 +37,13 @@ export default function Layout({ children }: { children: ReactNode }) {
             className={'rail-btn' + (f.to === pathname ? ' active' : '')}
             onClick={() => f.to && nav(f.to)}
           >
-            <Icon name={f.icon} size={20} />
+            <Icon name={f.icon} size={22} />
           </button>
         ))}
         <div className="spacer" />
         <hr />
         {bottom.map((i) => (
-          <button key={i} className="rail-btn sm" title={i === 'gear' ? 'Settings' : undefined} onClick={() => { if (i === 'gear') setSettings(true); }}><Icon name={i} size={18} /></button>
+          <button key={i} className="rail-btn sm" title={i === 'gear' ? 'Settings' : undefined} onClick={() => { if (i === 'gear') setSettings(true); }}><Icon name={i} size={20} /></button>
         ))}
       </nav>
 

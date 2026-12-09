@@ -1,0 +1,6 @@
+Roboto font software
+Copyright 2011 Google Inc. All Rights Reserved.
+
+The Roboto font files in this directory are distributed under the Apache
+License, Version 2.0. The font files are unmodified.
+See LICENSE-2.0.txt for the license terms.
