@@ -872,7 +872,7 @@ a.crumb { color: #65686c; } a.crumb:hover { background: #f0f2f5; }
 .grid tbody tr:nth-child(even) { background: #f5f6f7; }
 .grid tbody tr:hover { background: #e9ebee; }
 .grid .tg.on { background: #0b6db6; }
-.grid .lnk, .grid .nm { color: #0b6db6; font-size: 12px; }
+.grid .lnk, .grid .nm { color: #0b6db6; font-size: 14px; }
 .rowact { gap: 4px; }
 .rowact button { border-radius: 4px; font-size: 11px; padding: 1px 6px; }
 
@@ -1277,11 +1277,10 @@ html, body, #root { min-width: 1280px; }
 .off-sw .tg:not(.on), .cv-panel .tg:not(.on) { background: #d0d3d7; }
 .off-sw .tg:not(.on)::after, .cv-panel .tg:not(.on)::after { left: 0; right: auto; }
 
-.grid .namecell .lnk, .grid .namecell .lnk:hover { color: #080809; }
 .grid .namecell .lnk:hover { text-decoration: underline; }
 
-.grid td a.lnk, .grid td a.lnk:hover { color: #080809; }
 .grid td a.lnk:hover { text-decoration: underline; }
+.grid .namecell .nm { color: #080809; }
 
 .column-menu .col-item { cursor: grab; }
 .column-menu .col-item.dragging { opacity: .4; }
