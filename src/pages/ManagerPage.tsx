@@ -419,17 +419,17 @@ export default function ManagerPage({ level }: { level: Level }) {
         <h1>{names[level]}</h1>
         <div className="acctbox">
           <button className="acct" onClick={() => setAcctOpen(true)}>
-            <span className="ic"><Icon name="account" size={16} /></span>
+            <span className="ic"><Icon name="account" size={14} /></span>
             <span className="acid">{account.name} ({account.accountId})</span>
             <Icon name="caret" size={14} />
           </button>
-          <button className="opp"><Icon name="ring" size={26} /><span className="oppt"><b>Opportunity score</b><small>Add suggestions to improve</small></span><Icon name="caret" size={14} /></button>
+          <button className="opp"><Icon name="ring" size={32} /><span className="oppt"><b>Opportunity score</b><small>Add suggestions to improve</small></span><Icon name="caret" size={14} /></button>
         </div>
         <div className="spacer" />
         <span className="upd" aria-live="polite">{updatedLabel}</span>
-        <button type="button" className={'sq' + (loading ? ' refreshing' : '')} title="Refresh campaigns, ad sets, and ads" aria-label="Refresh campaigns, ad sets, and ads" disabled={loading} onClick={refresh}><Icon name="refresh" size={20} /></button>
+        <button type="button" className={'sq' + (loading ? ' refreshing' : '')} title="Refresh campaigns, ad sets, and ads" aria-label="Refresh campaigns, ad sets, and ads" disabled={loading} onClick={refresh}><Icon name="refresh" size={16} /></button>
         <button className="tbtn dis wide">Review and publish</button>
-        <button className="sq" title="More"><Icon name="dots" size={16} /></button>
+        <button className="sq" title="More"><Icon name="dots" size={18} /></button>
         <div className="pfp" role="button" tabIndex={0} title="Change profile picture" aria-label="Change profile picture" style={topAvatar ? { backgroundImage: `url(${topAvatar})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} onClick={() => avatarInput.current?.click()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') avatarInput.current?.click(); }}>
           <span className="pbadge"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 15V8.7h2.1l.3-2.4H9.6V4.8c0-.7.2-1.2 1.2-1.2h1.3V1.5c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.1-3.2 3.2v1.7H4.9v2.4H7V15z" fill="currentColor" /></svg></span>
           <input ref={avatarInput} type="file" hidden accept="image/*" onChange={pickAvatar} />

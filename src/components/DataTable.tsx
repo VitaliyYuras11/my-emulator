@@ -216,11 +216,11 @@ export default function DataTable<T>({ rows, columns: baseColumns, rowId, select
                     {c.sortable !== false && (
                       <span className="sort">
                         {sort?.key === c.key
-                          ? <svg className="svg sort-arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d={sort.dir === 1 ? 'M8 13V3m0 0L4.5 6.5M8 3l3.5 3.5' : 'M8 3v10m0 0 3.5-3.5M8 13 4.5 9.5'} /></svg>
-                          : <Icon name="sort" size={16} />}
+                          ? <svg className="svg sort-arrow" width="12" height="12" viewBox="0 0 16 16" aria-hidden><path d={sort.dir === 1 ? 'M8 13V3m0 0L4.5 6.5M8 3l3.5 3.5' : 'M8 3v10m0 0 3.5-3.5M8 13 4.5 9.5'} /></svg>
+                          : <Icon name="sort" size={12} />}
                       </span>
                     )}
-                    <span className="caret"><Icon name="caret" size={14} /></span>
+                    <span className="caret"><Icon name="caret" size={10} /></span>
                   </span>
                   <span
                     className={'col-resizer' + (resizing === c.key ? ' active' : '')}

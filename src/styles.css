@@ -80,12 +80,12 @@ button { font-family: inherit; font-size: 13px; color: inherit; white-space: now
 .opp { padding: 0 12px; }
 .bx { background: #7a7f87; color: #fff; border-radius: 4px; width: 28px; height: 28px; display: grid; place-items: center; font-weight: 700; }
 .ic { width: 28px; height: 28px; border-radius: 50%; background: #eceff3; display: grid; place-items: center; }
-.opp .svg { color: #0a78d4; }
+.opp .svg { color: #1c2b33; }
+.opp .svg text { font-weight: 700; }
 .upd { color: #080809; font-size: 13px; margin-right: 4px; }
 .sq { height: 40px; min-width: 42px; padding: 0 10px; border: 1px solid #ced0d4; background: #fff; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: #080809; }
 .sq:hover { background: #f5f6f7; }
-.head > .sq[title="Refresh campaigns, ad sets, and ads"] { background: #e8edf5; border-color: #bcc7d6; }
-.head > .sq[title="Refresh campaigns, ad sets, and ads"]:hover:not(:disabled) { background: #dce4ef; }
+.head > .sq[title="More"] { width: 38px; min-width: 38px; height: 32px; padding: 0 8px; }
 .pfp { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #e0bf9f 28%, #d4a017 30%, #3b2a20 64%); position: relative; margin-left: 2px; }
 .pbadge { position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; background: #0a78d4; color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; border: 1.5px solid #fff; }
 .pbadge svg { display: block; width: 11px; height: 11px; }
@@ -138,7 +138,7 @@ button { font-family: inherit; font-size: 13px; color: inherit; white-space: now
 .grid th.sort-active .th-in > span:first-child,
 .grid th.sort-active .sort { color: #0a78be; }
 .grid th .caret { margin-left: auto; }
-.sort-arrow { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sort-arrow { fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .grid td { padding: 8px 10px; border-bottom: 1px solid #eceef1; white-space: nowrap; vertical-align: middle; font-size: 14px; height: 46px; }
 .grid .r { text-align: right; } .grid th.r .th-in { justify-content: flex-end; }
 .grid .chk { width: 50px; text-align: center; } .grid .chk input { width: 18px; height: 18px; }
@@ -162,7 +162,7 @@ tr:hover .rowact { display: flex; }
 .tg::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .tg.on { background: var(--blue); } .tg.on::after { left: 20px; } .tg:disabled { opacity: .4; cursor: default; }
 .deliv { display: inline-flex; align-items: center; gap: 6px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #bec3c9; display: inline-block; } .dot.g { background: #31a24c; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #bec3c9; display: inline-block; } .dot.g { width: 12px; height: 12px; background: #00856a; }
 .pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 12px; }
 .error { background: #ffebe8; border: 1px solid #dd3c10; padding: 8px 12px; border-radius: 6px; margin-bottom: 8px; }
 .tag { background: #e2e5e9; border-radius: 4px; padding: 1px 6px; font-size: 11px; margin-right: 4px; }
@@ -1303,6 +1303,9 @@ html, body, #root { min-width: 1280px; }
 .levels .date { font-family: "Roboto", Arial, sans-serif; font-size: 12px; line-height: 1.28; }
 .head h1 { font-family: "Mycompany", "Roboto", Arial, sans-serif; font-size: 18px; font-weight: 700; line-height: 22px; }
 .head .acct { font-family: "Mycompany", "Roboto", Arial, sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
+.head { background: #eef1f7; }
+.head > .sq, .head > .tbtn { background: #eef1f7; }
+.head > .tbtn.dis { background: #eef1f7; }
 .levels .level { height: 44px; gap: 8px; }
 .levels .level > .svg { width: 20px; height: 20px; }
 .levels .level .lt { font-family: "Mycompany", "Roboto", Arial, sans-serif; font-size: 1rem; font-weight: 700; line-height: 1.25; }
@@ -1318,6 +1321,7 @@ html, body, #root { min-width: 1280px; }
 .levels .level.on[data-level="adsets"] > .svg circle { fill: #fff; }
 .pg-picker .esel:disabled { background: #f0f2f5; color: #65686c; cursor: not-allowed; opacity: 1; }
 .tbtn .svg { width: 16px; height: 16px; }
+.actions .icon-caret { width: 12px; height: 12px; }
 .tbtn { font-weight: 500; }
 .rail-left > .rail-btn:not(.sm) { height: 40px; margin-bottom: -6px; transform: translateY(10px); }
 
@@ -1354,7 +1358,7 @@ html, body, #root { min-width: 1280px; }
 .grid .tg.on::after {
   top: 0;
   left: 18px;
-  background: #c6ddf4;
+  background: var(--blue);
   box-shadow: none;
 }
 .grid .tg:not(.on) { background: #f3f5f7; box-shadow: inset 0 0 0 1px #d5dfe6; }

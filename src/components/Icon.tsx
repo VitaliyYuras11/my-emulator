@@ -38,14 +38,6 @@ export default function Icon({ name, size = 16 }: { name: string; size?: number 
       </svg>
     );
   }
-  if (name === 'refresh') {
-    return (
-      <svg className="svg" width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden>
-        <path d="M16.5 7A7 7 0 0 0 4.4 5.1L2.5 7m0-4.5V7H7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M3.5 13A7 7 0 0 0 15.6 14.9L17.5 13m0 4.5V13H13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
   if (name === 'flaskSm') {
     return (
       <svg className="svg" width={size} height={size} viewBox="0 0 16 16" aria-hidden>
@@ -78,7 +70,7 @@ export default function Icon({ name, size = 16 }: { name: string; size?: number 
   if (!ic) return null;
   return (
     <svg
-      className="svg"
+      className={'svg' + (name === 'caret' ? ' icon-caret' : '')}
       width={size}
       height={size}
       viewBox={ic.vb}
