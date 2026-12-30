@@ -12,6 +12,7 @@ import PlacementsCard, { BrandIcon, defaultPlacements } from '../components/Plac
 import PIcon from '../components/PreviewIcons';
 import { useProfiles } from '../profiles';
 import { editorIdFromSearch, editorLevelFromPath, editorPath } from '../editorRoutes';
+import { restoreDemoMedia, storeDemoMedia } from '../demoApi';
 
 const previewSections = [
   { name: 'Facebook Feed', group: 'feeds' },
@@ -202,11 +203,11 @@ export default function EditorPage() {
     }
   };
 
-  const openTemplates = () => {
+  const openTemplates = async () => {
     try {
       const parsed: unknown = JSON.parse(localStorage.getItem('adTemplates') ?? '[]');
       if (!Array.isArray(parsed)) throw new Error('Saved templates are not a list');
-      setTemplates(parsed.filter(isAdTemplate));
+      setTemplates(await restoreDemoMedia(parsed.filter(isAdTemplate)));
       setTemplateName(draft.name);
       setTemplateOpen(true);
       setErr('');
@@ -221,7 +222,7 @@ export default function EditorPage() {
       id: `${Date.now()}`, name, settings: { ...draft.s }, imageUrl: draft.imageUrl,
     }];
     try {
-      localStorage.setItem('adTemplates', JSON.stringify(next));
+      localStorage.setItem('adTemplates', JSON.stringify(storeDemoMedia(next)));
       setTemplates(next);
       setErr('');
     } catch (e) {
@@ -235,7 +236,7 @@ export default function EditorPage() {
   const deleteTemplate = (id: string) => {
     const next = templates.filter((item) => item.id !== id);
     try {
-      localStorage.setItem('adTemplates', JSON.stringify(next));
+      localStorage.setItem('adTemplates', JSON.stringify(storeDemoMedia(next)));
       setTemplates(next);
       setErr('');
     } catch (e) {

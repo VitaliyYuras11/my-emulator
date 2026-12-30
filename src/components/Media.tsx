@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
+import { isDemoVideo } from '../demoApi';
 
-export const isVideo = (url?: string) => !!url && /\.(mp4|webm|mov)$/i.test(url);
+export const isVideo = (url?: string) => !!url && (/\.(mp4|webm|mov)$/i.test(url) || isDemoVideo(url));
 export const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime';
 export const MEDIA_MAX = 100 * 1024 * 1024;
 
